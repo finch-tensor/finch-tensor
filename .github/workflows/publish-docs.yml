@@ -1,9 +1,12 @@
-name: Docs
+name: Publish Docs
 on:
   push:
     branches:
       - master
       - main
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:
@@ -29,4 +32,6 @@ jobs:
         with:
           branch: gh-pages
           folder: site
+          # Keep PR previews deployed by rossjrw/pr-preview-action
+          clean-exclude: pr-preview/
           force: false
