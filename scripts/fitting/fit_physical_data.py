@@ -114,11 +114,7 @@ def plot_learning_curve(sizes, scores, medians, n_test, n_features, path) -> Non
     import matplotlib.pyplot as plt
     from matplotlib.ticker import LogFormatter
 
-    # R^2 and regret share the training sizes but not a scale, so each gets a
-    # panel, and the legend sits above both rather than over the lines.
-    fig, (ax, regret_ax) = plt.subplots(
-        2, 1, sharex=True, figsize=(7, 6), layout="constrained"
-    )
+    fig, ax = plt.subplots(figsize=(7, 3.5), layout="constrained")
     # A model fitted to a few programs can score far below zero, so scores
     # below -1 are drawn at -1 and marked.
     sizes, scores = np.asarray(sizes), np.asarray(scores)
@@ -127,20 +123,20 @@ def plot_learning_curve(sizes, scores, medians, n_test, n_features, path) -> Non
     low = scores < -1
     if low.any():
         ax.plot(sizes[low], clipped[low], "v", color="C3", label="relative $R^2 < -1$")
+    ax.axvline(n_features, color="gray", linestyle="--", label="# features")
+    ax.set_xscale("log")
     ax.set_ylim(-1.05, 1.05)
+    ax.set_xlabel("# examples trained on")
     ax.set_ylabel(f"relative $R^2$ on\n{n_test} held-out examples")
+    ax.grid(alpha=0.3)
+    regret_ax = ax.twinx()
     regret_ax.plot(sizes, medians, marker="s", color="C2", label="median regret")
     regret_ax.set_yscale("log")
     # Regrets sit near 1, where scientific notation hides the digits that differ.
     regret_ax.yaxis.set_major_formatter(LogFormatter(labelOnlyBase=False))
     regret_ax.yaxis.set_minor_formatter(LogFormatter(labelOnlyBase=False))
     regret_ax.set_ylabel("median regret of\nthe held-out examples")
-    regret_ax.set_xscale("log")
-    regret_ax.set_xlabel("# examples trained on")
-    ax.axvline(n_features, color="gray", linestyle="--", label="# features")
-    regret_ax.axvline(n_features, color="gray", linestyle="--")
-    for panel in (ax, regret_ax):
-        panel.grid(alpha=0.3)
+    # The legend sits above the panel rather than over the lines.
     handles, labels = ax.get_legend_handles_labels()
     regret_handles, regret_labels = regret_ax.get_legend_handles_labels()
     fig.legend(
