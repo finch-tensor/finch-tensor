@@ -8,55 +8,67 @@ import numpy as np
 import finch as fl
 from finch import ffuncs
 from finch.autoschedule import DefaultLogicFactorizer
-from finch.autoschedule.compiler import LogicCompiler
+from finch.autoschedule.compiler import CompilerFormLowerer, LogicCompiler
+from finch.autoschedule.cost_models import (
+    LOOP_COST_MODEL,
+    CostModel,
+    PigeonBasis,
+    Prefix,
+    WithCopies,
+)
 from finch.autoschedule.executor import LogicExecutor
 from finch.autoschedule.formatter.formatter import DefaultLogicFormatter
-from finch.autoschedule.loop_orderer.loop_order_cost import (
-    cost_of_reformat,
-    get_conjunctive_and_disjunctive_inputs,
-    get_prefix_cost,
-    get_reformat_set,
-    loop_order_cost,
-)
 from finch.autoschedule.loop_orderer.loop_order_greedy import (
     GreedyLoopOrderer,
-    connected_loop_candidates,
     greedy_loop_order,
-    transpose_penalty,
 )
 from finch.autoschedule.normalize import LogicNormalizer
-from finch.autoschedule.tensor_stats import DCStatsFactory
+from finch.autoschedule.tensor_stats import DCStats, DCStatsFactory
+from finch.autoschedule.tensor_stats.stats_interpreter import StatsMachine
+from finch.autoschedule.util import fuse_loop_order
 from finch.finch_logic import (
+    Aggregate,
     Alias,
     Field,
+    HardAlias,
     Literal,
     MapJoin,
+    Query,
     Table,
 )
 from finch.finch_notation.interpreter import NotationInterpreter
 
 
-def test_empty_input_ordered_first_is_cheaper():
+def test_empty_input_cost_matches_model():
     sf = DCStatsFactory()
     i, j, k = Field("i"), Field("j"), Field("k")
-    a, b = Alias("A"), Alias("B")
+    a, b = HardAlias("A"), HardAlias("B")
     expr = MapJoin(Literal(ffuncs.mul), (Table(a, (i, j)), Table(b, (j, k))))
-    bindings = {
+    bindings: dict[Alias, DCStats] = {
         a: sf(fl.asarray(np.ones((4, 4))), (i, j)),
         b: sf(fl.asarray(np.zeros((4, 4))), (j, k)),
     }
 
-    dense_first = loop_order_cost(expr, (i, j, k), sf, bindings)
-    empty_first = loop_order_cost(expr, (j, k, i), sf, bindings)
+    model = LOOP_COST_MODEL
+    machine = StatsMachine(sf, dict(bindings))
+    for order in ((i, j, k), (j, k, i)):
+        query = Query(
+            Table(HardAlias("out"), (i, j, k)),
+            Aggregate(Literal(ffuncs.add), Literal(0.0), expr, ()),
+        )
+        assert sum(
+            model.predict_component_cost(Prefix(order[:n], expr), machine)
+            for n in range(len(order) + 1)
+        ) == pytest.approx(
+            model.predict_cost(fuse_loop_order(query, order), {}, bindings, sf)
+        )
 
-    assert empty_first < dense_first
 
-
-def test_empty_relation():
+def test_empty_relation_cost_matches_model():
     sf = DCStatsFactory()
     # l_ is l, precommit throws bad name error otehrwise
     i, j, k, l_, m = (Field(name) for name in "ijklm")
-    a, b, c, d = (Alias(name) for name in "ABCD")
+    a, b, c, d = (HardAlias(name) for name in "ABCD")
     expr = MapJoin(
         Literal(ffuncs.mul),
         (
@@ -66,7 +78,7 @@ def test_empty_relation():
             Table(d, (l_, m)),
         ),
     )
-    bindings = OrderedDict(
+    bindings: OrderedDict[Alias, DCStats] = OrderedDict(
         {
             a: sf(fl.asarray(np.ones((2, 2))), (i, j)),
             b: sf(fl.asarray(np.ones((2, 2))), (j, k)),
@@ -75,9 +87,19 @@ def test_empty_relation():
         }
     )
 
-    forward = loop_order_cost(expr, (i, j, k, l_, m), sf, bindings)
-    reverse = loop_order_cost(expr, (m, l_, k, j, i), sf, bindings)
-    assert forward > reverse
+    model = LOOP_COST_MODEL
+    machine = StatsMachine(sf, dict(bindings))
+    for order in ((i, j, k, l_, m), (m, l_, k, j, i)):
+        query = Query(
+            Table(HardAlias("out"), (i, j, k, l_, m)),
+            Aggregate(Literal(ffuncs.add), Literal(0.0), expr, ()),
+        )
+        assert sum(
+            model.predict_component_cost(Prefix(order[:n], expr), machine)
+            for n in range(len(order) + 1)
+        ) == pytest.approx(
+            model.predict_cost(fuse_loop_order(query, order), {}, bindings, sf)
+        )
 
 
 def greedy_scheduler():
@@ -85,7 +107,9 @@ def greedy_scheduler():
         LogicExecutor(
             DefaultLogicFactorizer(
                 GreedyLoopOrderer(
-                    DefaultLogicFormatter(LogicCompiler(NotationInterpreter()))
+                    DefaultLogicFormatter(
+                        CompilerFormLowerer(LogicCompiler(NotationInterpreter()))
+                    )
                 )
             )
         )
@@ -131,25 +155,6 @@ def test_greedy_orderer_matches_reference_results():
         assert np.allclose(np.asarray(result), expected)
 
 
-def test_candidates_preserve_remaining_order():
-    """Candidates must stay ordered: iterating a set would make tie-breaking
-    depend on ``Field`` hashes, which differ between processes.
-    """
-    sf = DCStatsFactory()
-    i, j, k = Field("i"), Field("j"), Field("k")
-    ones = fl.asarray(np.ones((4, 4)))
-    stats = [sf(ones, (i, j)), sf(ones, (j, k))]
-
-    remaining = [k, j, i]
-    assert connected_loop_candidates((), remaining, stats, []) == remaining
-
-    candidates = connected_loop_candidates((j,), [k, i], stats, [])
-    assert isinstance(candidates, list)
-    assert candidates == [k, i]
-    assert connected_loop_candidates((j,), [i, k], stats, []) == [i, k]
-    assert connected_loop_candidates((i,), [k, j], stats, []) == [k, j]
-
-
 def test_greedy_order_breaks_ties_by_field_order():
     """The two ends of a symmetric chain cost exactly the same, so which one
     greedy starts from is decided purely by the tie-break. Mirroring the chain
@@ -158,126 +163,121 @@ def test_greedy_order_breaks_ties_by_field_order():
     """
     sf = DCStatsFactory()
     i, j, k, m = (Field(name) for name in "ijkm")
-    a, b, c = Alias("A"), Alias("B"), Alias("C")
+    a, b, c = HardAlias("A"), HardAlias("B"), HardAlias("C")
     ones = fl.asarray(np.ones((4, 4)))
 
     forward = MapJoin(
         Literal(ffuncs.mul),
         (Table(a, (i, j)), Table(b, (j, k)), Table(c, (k, m))),
     )
-    forward_bindings = {a: sf(ones, (i, j)), b: sf(ones, (j, k)), c: sf(ones, (k, m))}
-    conjuncts, disjuncts, _ = _dedup_stats(forward, sf, forward_bindings)
+    forward_bindings: dict[Alias, DCStats] = {
+        a: sf(ones, (i, j)),
+        b: sf(ones, (j, k)),
+        c: sf(ones, (k, m)),
+    }
+    pigeon = CostModel(PigeonBasis(), [1.0, 1.0, 10.0, 1.0, 0.0])
+    machine = StatsMachine(sf, dict(forward_bindings))
 
     # The chain's endpoints tie, so only the tie-break separates them.
-    assert get_prefix_cost((i,), conjuncts, disjuncts, sf) == get_prefix_cost(
-        (m,), conjuncts, disjuncts, sf
-    )
+    assert pigeon.predict_component_cost(
+        Prefix((i,), forward), machine
+    ) == pigeon.predict_component_cost(Prefix((m,), forward), machine)
 
-    order = greedy_loop_order(forward, sf, forward_bindings)
+    order = greedy_loop_order(forward, sf, forward_bindings, cost_model=pigeon)
     assert order[0] == i
     assert set(order) == {i, j, k, m}
-    assert greedy_loop_order(forward, sf, forward_bindings) == order
+    assert greedy_loop_order(forward, sf, forward_bindings, cost_model=pigeon) == order
 
     # Same chain written back-to-front: the tie must now break the other way.
     reverse = MapJoin(
         Literal(ffuncs.mul),
         (Table(c, (m, k)), Table(b, (k, j)), Table(a, (j, i))),
     )
-    reverse_bindings = {c: sf(ones, (m, k)), b: sf(ones, (k, j)), a: sf(ones, (j, i))}
-    reverse_order = greedy_loop_order(reverse, sf, reverse_bindings)
+    reverse_bindings: dict[Alias, DCStats] = {
+        c: sf(ones, (m, k)),
+        b: sf(ones, (k, j)),
+        a: sf(ones, (j, i)),
+    }
+    reverse_order = greedy_loop_order(reverse, sf, reverse_bindings, cost_model=pigeon)
     assert reverse_order[0] == m
     assert set(reverse_order) == {i, j, k, m}
-    assert greedy_loop_order(reverse, sf, reverse_bindings) == reverse_order
-
-
-def _dedup_stats(expr, sf, bindings):
-    conjuncts, disjuncts = get_conjunctive_and_disjunctive_inputs(
-        expr, sf, dict(bindings), {}
+    assert (
+        greedy_loop_order(reverse, sf, reverse_bindings, cost_model=pigeon)
+        == reverse_order
     )
-    input_stats = []
-    for stat in itertools.chain(conjuncts, disjuncts):
-        if not any(stat is seen for seen in input_stats):
-            input_stats.append(stat)
-    return conjuncts, disjuncts, input_stats
 
 
-def test_greedy_avoids_transposing_a_sparse_input():
-    """``B`` is a sparse diagonal stored ``(i, j)``, so reformatting it costs far
-    more than reformatting the dense ``A`` stored ``(j, i)``. Read and write
-    costs tie, and the expression's field order puts ``j`` first, so only the
-    transpose cost can steer greedy to the cheaper ``(i, j)``.
+def test_greedy_avoids_copying_the_larger_input():
+    """``A`` is a sparse diagonal stored ``(j, i)`` and ``B`` is dense, stored
+    ``(i, j)``, so each loop order reads one of them out of order. Read and
+    write costs tie, and the expression's field order puts ``j`` first, so only
+    the copy concordize makes of the input read out of order, which the loop
+    model prices as it prices any query, can steer greedy to ``(i, j)``, which
+    copies the 16 entries of ``A`` rather than the 256 of ``B``.
     """
     sf = DCStatsFactory()
     i, j = Field("i"), Field("j")
-    a, b = Alias("A"), Alias("B")
+    a, b = HardAlias("A"), HardAlias("B")
     n = 16
     diagonal = np.zeros((n, n))
     diagonal[np.arange(n), np.arange(n)] = 1.0
 
     expr = MapJoin(Literal(ffuncs.mul), (Table(a, (j, i)), Table(b, (i, j))))
-    bindings = {
-        a: sf(fl.asarray(np.ones((n, n))), (j, i)),
-        b: sf(fl.asarray(diagonal), (i, j)),
+    bindings: dict[Alias, DCStats] = {
+        a: sf(fl.asarray(diagonal), (j, i)),
+        b: sf(fl.asarray(np.ones((n, n))), (i, j)),
     }
     assert tuple(dict.fromkeys(expr.fields())) == (j, i)
 
-    conjuncts, disjuncts, input_stats = _dedup_stats(expr, sf, bindings)
+    coefficients = [1.0, 1.0, 10.0, 1.0, 0.0]
+    pigeon = CostModel(PigeonBasis(), coefficients)
+    model = CostModel(WithCopies(PigeonBasis()), coefficients)
+    machine = StatsMachine(sf, dict(bindings))
     # Reads and writes alone cannot separate the two, so the field-order
-    # tie-break would pick j; transposing the sparse B is what makes that order
-    # the expensive one.
-    assert get_prefix_cost((j,), conjuncts, disjuncts, sf) == get_prefix_cost(
-        (i,), conjuncts, disjuncts, sf
-    )
-    assert transpose_penalty(input_stats, (j,), frozenset()) > transpose_penalty(
-        input_stats, (i,), frozenset()
-    )
-    assert loop_order_cost(expr, (i, j), sf, dict(bindings)) < loop_order_cost(
-        expr, (j, i), sf, dict(bindings)
-    )
+    # tie-break would pick j; copying the dense B is what makes that order the
+    # expensive one.
+    assert pigeon.predict_component_cost(
+        Prefix((j,), expr), machine
+    ) == pigeon.predict_component_cost(Prefix((i,), expr), machine)
+    assert model.predict_component_cost(
+        Prefix((j,), expr), machine
+    ) > model.predict_component_cost(Prefix((i,), expr), machine)
+    costs = [
+        sum(
+            model.predict_component_cost(Prefix(order[:n], expr), machine)
+            for n in range(len(order) + 1)
+        )
+        for order in ((i, j), (j, i))
+    ]
+    assert costs[0] < costs[1]
 
-    assert greedy_loop_order(expr, sf, bindings) == (i, j)
+    assert greedy_loop_order(expr, sf, bindings, cost_model=model) == (i, j)
 
 
-def test_transpose_penalty_totals_match_loop_order_cost():
-    """Greedy scores one prefix at a time, charging each reformat at the step
-    where it becomes unavoidable. Summed over a full order, that must reproduce
-    the order's ``loop_order_cost`` exactly -- otherwise greedy is minimising
-    something other than the cost model it claims to use.
-    """
+def test_prefix_totals_match_program_cost():
     sf = DCStatsFactory()
+    model = LOOP_COST_MODEL
     i, j, k = Field("i"), Field("j"), Field("k")
-    a, b = Alias("A"), Alias("B")
+    a, b = HardAlias("A"), HardAlias("B")
     expr = MapJoin(Literal(ffuncs.mul), (Table(a, (i, j)), Table(b, (j, k))))
     ones = fl.asarray(np.ones((3, 3)))
-    bindings = {a: sf(ones, (i, j)), b: sf(ones, (j, k))}
-    conjuncts, disjuncts, input_stats = _dedup_stats(expr, sf, bindings)
+    bindings: dict[Alias, DCStats] = {a: sf(ones, (i, j)), b: sf(ones, (j, k))}
+    machine = StatsMachine(sf, dict(bindings))
 
-    saw_reformat = False
-    for output_vars in (None, (i, k), (k, i)):
+    for output_vars in (None, (), (i, k), (k, i)):
+        out_idxs = expr.fields() if output_vars is None else output_vars
+        reduced = tuple(idx for idx in expr.fields() if idx not in out_idxs)
         for order in itertools.permutations((i, j, k)):
-            charged: frozenset[int] = frozenset()
-            greedy_score = 0.0
-            reformats = 0.0
-            for n in range(1, len(order) + 1):
-                prefix = order[:n]
-                greedy_score += get_prefix_cost(
-                    prefix, conjuncts, disjuncts, sf, output_vars
+            prefix_total = sum(
+                model.predict_component_cost(
+                    Prefix(order[:n], expr, output_vars), machine
                 )
-                penalty = transpose_penalty(input_stats, prefix, charged)
-                greedy_score += penalty
-                reformats += penalty
-                charged = get_reformat_set(input_stats, prefix)
-
-            assert greedy_score == pytest.approx(
-                loop_order_cost(expr, order, sf, dict(bindings), output_vars)
+                for n in range(len(order) + 1)
             )
-            # The incremental reformat charges add up to the one-shot total.
-            assert reformats == pytest.approx(
-                sum(
-                    cost_of_reformat(input_stats[x])
-                    for x in get_reformat_set(input_stats, order)
-                )
+            query = Query(
+                Table(HardAlias("out"), out_idxs),
+                Aggregate(Literal(ffuncs.add), Literal(0.0), expr, reduced),
             )
-            saw_reformat |= reformats > 0.0
-
-    assert saw_reformat, "expected at least one order to force a reformat"
+            assert prefix_total == pytest.approx(
+                model.predict_cost(fuse_loop_order(query, order), {}, bindings, sf)
+            )

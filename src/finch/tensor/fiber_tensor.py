@@ -9,15 +9,16 @@ import scipy.sparse as sps
 from finch import finch_assembly as asm
 from finch.algebra import (
     AbstractFill,
-    DynamicFill,
-    DynamicFillError,
+    AbstractFillFType,
     ImmutableStructFType,
-    StaticFill,
+    StaticFillFType,
     TupleFType,
     as_fill,
     ftype,
     is_dynamic,
+    is_static,
     normalize_device,
+    resolve_fill,
 )
 from finch.codegen import NumpyBuffer
 from finch.compile.lower import FinchTensorFType
@@ -105,7 +106,7 @@ class FiberTensor(OverrideTensor):
 
     def to_numpy(self) -> np.ndarray:
         # TODO: temporary for dense only. TBD in sparse_level PR
-        return np.reshape(self.lvl.val.arr, self.shape, copy=False)
+        return np.reshape(self.lvl.val.to_numpy(), self.shape, copy=False)
 
     def to_scipy(self):
         from .level import (
@@ -129,7 +130,7 @@ class FiberTensor(OverrideTensor):
                 tbl=(row, col),
             ):
                 return sps.coo_array(
-                    (element.val.arr, (row.arr, col.arr)),
+                    (element.val.to_numpy(), (row.to_numpy(), col.to_numpy())),
                     shape=self.shape,
                     copy=False,
                 )
@@ -142,7 +143,7 @@ class FiberTensor(OverrideTensor):
                 )
             ):
                 return sps.csr_array(
-                    (element.val.arr, idx.arr, ptr.arr),
+                    (element.val.to_numpy(), idx.to_numpy(), ptr.to_numpy()),
                     shape=self.shape,
                     copy=False,
                 )
@@ -197,7 +198,7 @@ class FiberTensor(OverrideTensor):
         indptr = obj.indptr
 
         element_lvl = element(
-            fill_value=np.zeros((), dtype=data.dtype)[()],
+            fill_type=np.zeros((), dtype=data.dtype)[()],
             element_type=ftype(data.dtype),
             position_type=ftype(indices.dtype),
         )
@@ -258,7 +259,7 @@ class FiberTensor(OverrideTensor):
         index_type = ftype(row.dtype)
 
         element_lvl = element(
-            fill_value=np.zeros((), dtype=data.dtype)[()],
+            fill_type=np.zeros((), dtype=data.dtype)[()],
             element_type=ftype(data.dtype),
             position_type=index_type,
         )
@@ -313,39 +314,34 @@ class FiberTensorFType(FinchTensorFType, ImmutableStructFType):
         self.get_child_type(attr)
         return asm.GetAttr(obj, asm.Literal(attr))
 
-    def with_fill(self, fill_value: Any) -> FiberTensorFType:
-        """Rebuild this ftype with the leaf fill value replaced."""
-        return FiberTensorFType(self.lvl_t.with_fill(fill_value), self._device)
+    def with_fill(self, fill_type: AbstractFillFType) -> FiberTensorFType:
+        """Rebuild this ftype with the leaf fill replaced."""
+        return FiberTensorFType(self.lvl_t.with_fill(fill_type), self._device)
 
     def fisinstance(self, other):
         other_t = ftype(other)
-        if is_dynamic(self.fill_value) and isinstance(other_t, FiberTensorFType):
+        if is_dynamic(self.fill_type) and isinstance(other_t, FiberTensorFType):
             # A dynamic-fill ftype accepts any fill value of matching dtype.
-            other_t = other_t.with_fill(self.fill_value)
+            other_t = other_t.with_fill(self.fill_type)
         return other_t == self
 
     def construct(self, shape: tuple[int, ...], fill_value: Any = None) -> FiberTensor:
         """
         Creates an instance of a FiberTensor with the given arguments.
         """
-        fmt = self
-        if fill_value is not None:
-            fill = as_fill(fill_value)
-            coerced = self.element_type(fill.value)
-            fmt = self.with_fill(
-                DynamicFill(coerced, self.element_type)
-                if is_dynamic(fill)
-                else StaticFill(coerced)
-            )
-        elif is_dynamic(self.fill_value):
-            raise DynamicFillError(
-                f"cannot construct {self!r} without a resolved fill value"
-            )
-        return FiberTensor(
+        # The fill value may be raw, which is a static fill.
+        fill = resolve_fill(
+            self.fill_type, None if fill_value is None else as_fill(fill_value)
+        )
+        # The levels are built with a static fill, which the tensor then
+        # replaces with its own.
+        fmt = self.with_fill(StaticFillFType(fill.value))
+        tns = FiberTensor(
             fmt.lvl_t.construct(shape=shape, pos=1),
             fmt.position_type(0),
             _device=fmt.device,
         )
+        return tns.with_fill(fill)
 
     def __call__(self, val: Any) -> FiberTensor:
         """
@@ -376,8 +372,8 @@ class FiberTensorFType(FinchTensorFType, ImmutableStructFType):
         return self.lvl_t.element_type
 
     @property
-    def fill_value(self):
-        return self.lvl_t.fill_value
+    def fill_type(self):
+        return self.lvl_t.fill_type
 
     @property
     def device(self):
@@ -399,6 +395,12 @@ class FiberTensorFType(FinchTensorFType, ImmutableStructFType):
     def level_format_properties(self) -> list[FormatProperty]:
         return self.lvl_t.level_format_properties(0)
 
+    def default_protocols(self):
+        return self.lvl_t.level_default_protocols()
+
+    def protocols(self):
+        return self.lvl_t.level_protocols()
+
     def unfurl(self, ctx, tns, ext, mode, proto):
         tns = ctx.resolve(tns)
         return self.lvl_t.level_unfurl(ctx, tns, ext, mode, proto, ctx(tns.pos))
@@ -413,25 +415,35 @@ class FiberTensorFType(FinchTensorFType, ImmutableStructFType):
             ctx, ctx(tns.lvl), op, asm.Literal(self.position_type(1))
         )
 
-    def lower_unwrap(self, ctx, obj):
-        return self.lvl_t.level_lower_unwrap(ctx, obj, ctx(obj.pos))
+    def lower_unwrap(self, ctx, lvl):
+        return self.lvl_t.level_lower_unwrap(ctx, lvl, ctx(lvl.pos))
 
-    def lower_increment(self, ctx, obj, op, val):
-        return self.lvl_t.level_lower_increment(ctx, obj, op, val, ctx(obj.pos))
+    def lower_increment(self, ctx, lvl, op, val):
+        return self.lvl_t.level_lower_increment(ctx, lvl, op, val, ctx(lvl.pos))
 
-    def lower_declare(self, ctx, tns, init, op, shape):
+    def lower_declare(self, ctx, lvl, init, op, shape):
         return self.lvl_t.level_lower_declare(
-            ctx, ctx(tns.lvl), init, op, shape, asm.Literal(self.position_type(1))
+            ctx, ctx(lvl.lvl), init, op, shape, asm.Literal(self.position_type(1))
         )
 
-    def lower_dim(self, ctx, obj, r):
-        return self.lvl_t.level_lower_dim(ctx, ctx(obj.lvl), r)
+    def lower_dim(self, ctx, lvl, r):
+        return self.lvl_t.level_lower_dim(ctx, ctx(lvl.lvl), r)
+
+    def lower_fill(self, ctx, lvl):
+        if is_static(self.fill_type):
+            return asm.Literal(self.fill_type.value)
+        return self.lvl_t.lower_fill(ctx(lvl.lvl))
 
     def from_fields(self, *args) -> FiberTensor:
         lvl, shape, pos = args
         return FiberTensor(lvl, pos, self.device)
 
-    def from_numpy(self, arr: np.ndarray) -> FiberTensor:
+    def from_numpy(self, arr: np.ndarray, fill_value: Any = None) -> FiberTensor:
+        # The fill value may be raw, which is a static fill.
+        fill = resolve_fill(
+            self.fill_type, None if fill_value is None else as_fill(fill_value)
+        )
+
         def build_level(lvl_t, shape):
             match lvl_t:
                 case levels.DenseLevelFType():
@@ -444,7 +456,7 @@ class FiberTensorFType(FinchTensorFType, ImmutableStructFType):
                 case levels.ElementLevelFType():
                     if shape:
                         raise ValueError("Array rank does not match the fiber format")
-                    return lvl_t.from_fields(arr)
+                    return lvl_t.with_fill(fill.ftype).from_fields(arr, fill.value)
                 case _:
                     raise NotImplementedError(
                         f"NumPy conversion does not support {type(lvl_t).__name__}"
@@ -467,3 +479,49 @@ def fiber_tensor(lvl: LevelFType) -> FiberTensorFType:
         An instance of a fiber tensor format.
     """
     return FiberTensorFType(lvl)
+
+
+@dataclass
+class Temp0D(FiberTensor):
+    """
+    A zero dimensional temporary which a kernel keeps to itself: the kernel
+    resets it before every read, and never returns it, so the value it is
+    passed doesn't matter. A backend may keep it in a variable of its own.
+    """
+
+    @property
+    def ftype(self):
+        return Temp0DFType(self.lvl.ftype, self._device)
+
+
+@dataclass(unsafe_hash=True)
+class Temp0DFType(FiberTensorFType):
+    """
+    The format of a Temp0D, a zero dimensional fiber tensor of one element
+    level, which a kernel resets before every read and never returns.
+    """
+
+    def __post_init__(self):
+        super().__post_init__()
+        if not isinstance(self.lvl_t, levels.ElementLevelFType):
+            raise TypeError(f"A Temp0D stores one element, not {self.lvl_t}")
+
+    @property
+    def struct_name(self):
+        return "Temp0DFType"
+
+    def with_fill(self, fill_type: AbstractFillFType) -> Temp0DFType:
+        return Temp0DFType(self.lvl_t.with_fill(fill_type), self._device)
+
+    def construct(self, shape: tuple[int, ...], fill_value: Any = None) -> Temp0D:
+        tns = super().construct(shape, fill_value)
+        return Temp0D(tns.lvl, tns.pos, tns._device)
+
+    def from_fields(self, *args) -> Temp0D:
+        lvl, shape, pos = args
+        return Temp0D(lvl, pos, self.device)
+
+
+def temp_0d(lvl: levels.ElementLevelFType) -> Temp0DFType:
+    """The format of a Temp0D whose element level has the format lvl."""
+    return Temp0DFType(lvl)

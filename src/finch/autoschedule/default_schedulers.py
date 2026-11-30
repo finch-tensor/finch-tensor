@@ -3,8 +3,9 @@ from contextlib import contextmanager
 
 from finch.autoschedule.tensor_stats.bound_stats import DCStatsFactory
 from finch.autoschedule.tensor_stats.fd_stats import FDStatsFactory
+from finch.autoschedule.tensor_stats.memo_stats import MemoStatsFactory
 from finch.codegen import MLIRCompiler, NumbaCompiler
-from finch.compile import NotationCompiler
+from finch.compile import CompilerMode, NotationCompiler
 from finch.compile_jl.compiler import FinchJLCompiler
 from finch.compile_jl.julia import julia_available
 from finch.finch_assembly import (
@@ -20,19 +21,31 @@ from finch.finch_logic import (
 from finch.finch_logic.stages import LogicEvaluator
 from finch.finch_notation.interpreter import NotationInterpreter
 
-from .compiler import LogicCompiler
+from .compiler import CompilerFormLowerer, LogicCompiler
+from .drop_fills import LogicFillDropper
 from .executor import LogicExecutor
+from .factor_cache import FactorCacheEvaluator
 from .factorizer.galley_factorizer.galley_optimize import GalleyLogicFactorizer
 from .factorizer.optimize import DefaultLogicFactorizer
-from .formatter import DefaultLogicFormatter, FDFormatter, GalleyFormatter
+from .formatter import DefaultLogicFormatter, FDFormatter
+from .formatter.smart_formatter import CostFormatter
+from .fuse_merger import LogicFuseMerger
 from .loop_orderer import BFSLoopOrderer, DefaultLoopOrderer
 from .normalize import LogicNormalizer
+from .protocolizer import CostProtocolizer
+from .workspacer import DefaultLogicWorkspacer, LogicWorkspacer
 
 INTERPRET_LOGIC = LogicInterpreter()
 OPTIMIZE_LOGIC = LogicNormalizer(
     LogicExecutor(
         DefaultLogicFactorizer(
-            LogicSimplify(DefaultLoopOrderer(DefaultLogicFormatter(MockLogicLoader())))
+            LogicSimplify(
+                DefaultLoopOrderer(
+                    DefaultLogicWorkspacer(
+                        LogicFuseMerger(DefaultLogicFormatter(MockLogicLoader()))
+                    )
+                )
+            )
         )
     )
 )
@@ -41,7 +54,15 @@ INTERPRET_NOTATION = LogicNormalizer(
         DefaultLogicFactorizer(
             LogicSimplify(
                 DefaultLoopOrderer(
-                    DefaultLogicFormatter(LogicCompiler(NotationInterpreter()))
+                    DefaultLogicWorkspacer(
+                        LogicFuseMerger(
+                            DefaultLogicFormatter(
+                                CompilerFormLowerer(
+                                    LogicCompiler(NotationInterpreter())
+                                )
+                            )
+                        )
+                    )
                 )
             )
         )
@@ -52,8 +73,19 @@ INTERPRET_ASSEMBLY = LogicNormalizer(
         DefaultLogicFactorizer(
             LogicSimplify(
                 DefaultLoopOrderer(
-                    DefaultLogicFormatter(
-                        LogicCompiler(NotationCompiler(AssemblyInterpreter()))
+                    DefaultLogicWorkspacer(
+                        LogicFuseMerger(
+                            DefaultLogicFormatter(
+                                CompilerFormLowerer(
+                                    LogicCompiler(
+                                        NotationCompiler(
+                                            AssemblyInterpreter(),
+                                            mode=CompilerMode(safe=True, debug=True),
+                                        )
+                                    )
+                                )
+                            )
+                        )
                     )
                 )
             )
@@ -65,14 +97,20 @@ COMPILE_NUMBA = LogicNormalizer(
         DefaultLogicFactorizer(
             LogicSimplify(
                 DefaultLoopOrderer(
-                    DefaultLogicFormatter(
-                        LogicCompiler(
-                            NotationCompiler(
-                                NumbaCompiler(),
-                                ctx_transforms=(
-                                    LowerPackedStructSlots(),
-                                    AssemblySimplify(),
-                                ),
+                    DefaultLogicWorkspacer(
+                        LogicFuseMerger(
+                            DefaultLogicFormatter(
+                                CompilerFormLowerer(
+                                    LogicCompiler(
+                                        NotationCompiler(
+                                            NumbaCompiler(),
+                                            ctx_transforms=(
+                                                LowerPackedStructSlots(),
+                                                AssemblySimplify(),
+                                            ),
+                                        )
+                                    )
+                                )
                             )
                         )
                     )
@@ -87,14 +125,20 @@ COMPILE_NUMBA_GALLEY = LogicNormalizer(
         GalleyLogicFactorizer(
             LogicSimplify(
                 DefaultLoopOrderer(
-                    DefaultLogicFormatter(
-                        LogicCompiler(
-                            NotationCompiler(
-                                NumbaCompiler(),
-                                ctx_transforms=(
-                                    LowerPackedStructSlots(),
-                                    AssemblySimplify(),
-                                ),
+                    DefaultLogicWorkspacer(
+                        LogicFuseMerger(
+                            DefaultLogicFormatter(
+                                CompilerFormLowerer(
+                                    LogicCompiler(
+                                        NotationCompiler(
+                                            NumbaCompiler(),
+                                            ctx_transforms=(
+                                                LowerPackedStructSlots(),
+                                                AssemblySimplify(),
+                                            ),
+                                        )
+                                    )
+                                )
                             )
                         )
                     )
@@ -109,7 +153,15 @@ INTERPRET_NOTATION_GALLEY = LogicNormalizer(
         GalleyLogicFactorizer(
             LogicSimplify(
                 DefaultLoopOrderer(
-                    DefaultLogicFormatter(LogicCompiler(NotationInterpreter()))
+                    DefaultLogicWorkspacer(
+                        LogicFuseMerger(
+                            DefaultLogicFormatter(
+                                CompilerFormLowerer(
+                                    LogicCompiler(NotationInterpreter())
+                                )
+                            )
+                        )
+                    )
                 )
             )
         )
@@ -121,14 +173,20 @@ COMPILE_MLIR = LogicNormalizer(
         DefaultLogicFactorizer(
             LogicSimplify(
                 DefaultLoopOrderer(
-                    DefaultLogicFormatter(
-                        LogicCompiler(
-                            NotationCompiler(
-                                MLIRCompiler(),
-                                ctx_transforms=(
-                                    LowerPackedStructSlots(),
-                                    AssemblySimplify(),
-                                ),
+                    DefaultLogicWorkspacer(
+                        LogicFuseMerger(
+                            DefaultLogicFormatter(
+                                CompilerFormLowerer(
+                                    LogicCompiler(
+                                        NotationCompiler(
+                                            MLIRCompiler(),
+                                            ctx_transforms=(
+                                                LowerPackedStructSlots(),
+                                                AssemblySimplify(),
+                                            ),
+                                        )
+                                    )
+                                )
                             )
                         )
                     )
@@ -142,7 +200,13 @@ COMPILE_JULIA = LogicNormalizer(
     LogicExecutor(
         DefaultLogicFactorizer(
             LogicSimplify(
-                DefaultLoopOrderer(FDFormatter(LogicCompiler(FinchJLCompiler())))
+                DefaultLoopOrderer(
+                    LogicFuseMerger(
+                        FDFormatter(
+                            CompilerFormLowerer(LogicCompiler(FinchJLCompiler()))
+                        )
+                    )
+                )
             )
         ),
         stats_factory=FDStatsFactory(),
@@ -154,10 +218,24 @@ COMPILE_JULIA_GALLEY = LogicNormalizer(
     LogicExecutor(
         GalleyLogicFactorizer(
             LogicSimplify(
-                BFSLoopOrderer(GalleyFormatter(LogicCompiler(FinchJLCompiler())))
+                BFSLoopOrderer(
+                    LogicWorkspacer(
+                        LogicFuseMerger(
+                            CostFormatter(
+                                LogicFillDropper(
+                                    CostProtocolizer(
+                                        CompilerFormLowerer(
+                                            LogicCompiler(FinchJLCompiler())
+                                        )
+                                    )
+                                )
+                            )
+                        ),
+                    )
+                )
             )
         ),
-        stats_factory=DCStatsFactory(),
+        stats_factory=MemoStatsFactory(DCStatsFactory()),
         cache=True,
     )
 )
@@ -166,28 +244,38 @@ COMPILE_JULIA_GALLEY = LogicNormalizer(
 # Crucially, in order to avoid a circular dependency, this scheduler does not
 # cannot rely on a stats factory that itself calls the interface.
 _NON_RECURSIVE_BACKEND = (
-    FDFormatter(LogicCompiler(FinchJLCompiler()))
+    FDFormatter(CompilerFormLowerer(LogicCompiler(FinchJLCompiler())))
     if julia_available()
-    else DefaultLogicFormatter(LogicCompiler(NotationInterpreter()))
+    else DefaultLogicFormatter(
+        CompilerFormLowerer(LogicCompiler(NotationInterpreter()))
+    )
 )
 
 NON_RECURSIVE_SCHEDULER = LogicNormalizer(
     LogicExecutor(
         DefaultLogicFactorizer(
-            LogicSimplify(DefaultLoopOrderer(_NON_RECURSIVE_BACKEND))
+            LogicSimplify(DefaultLoopOrderer(LogicFuseMerger(_NON_RECURSIVE_BACKEND)))
         ),
         stats_factory=FDStatsFactory(),
         cache=True,
     )
 )
 
+# Statistics which evaluate kernels, as exact and sampling statistics do, cache
+# the result of each query for as long as the tensors it reads.
+CACHING_SCHEDULER = LogicNormalizer(FactorCacheEvaluator(NON_RECURSIVE_SCHEDULER))
+
 # Accept already ordered, concordant statistics plans and use dense outputs.
 NON_RECURSIVE_STANDARD_SCHEDULER = LogicNormalizer(
     LogicExecutor(
         LogicSimplify(
             DefaultLogicFormatter(
-                LogicCompiler(
-                    FinchJLCompiler() if julia_available() else NotationInterpreter()
+                CompilerFormLowerer(
+                    LogicCompiler(
+                        FinchJLCompiler()
+                        if julia_available()
+                        else NotationInterpreter()
+                    )
                 )
             )
         ),

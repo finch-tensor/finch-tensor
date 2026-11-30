@@ -1,6 +1,6 @@
 [project]
 name = "finch-tensor"
-description = ""
+description = "Sparse tensor programming in pure-Python."
 version = "0.7.0"
 readme = "README.md"
 authors = [{name = "Willow Ahrens", email = "willow.marie.ahrens@gmail.com"}]
@@ -13,13 +13,13 @@ dependencies = [
     "donfig>=0.8.1.post1,<0.9.0",
     "lark>=1.3.0,<2",
     "scipy>=1.7,<2",
+    "binsparse>=0.1.4,<0.2",
 ]
 
 [project.optional-dependencies]
 julia = [
     "juliapkg>=0.1.16,<0.2.0",
     "juliacall>=0.9.24,<0.10.0",
-    "ssgetpy>=1.0rc2",
 ]
 
 [dependency-groups]
@@ -34,15 +34,18 @@ test = [
     "sparse>=0.17.0",
     "ty>=0.0.78",
     "pytest-regressions>=2.8.1,<3",
+    "matplotlib>=3.10,<4",
 ]
 benchmark = [
     "pytest-codspeed>=5",
     {include-group = "test"},
 ]
+fitting = [
+    "matplotlib>=3.8",
+]
 docs = [
-    "mkdocs-material>=9.7.7,<10",
-    "mkdocstrings[python]>=1.0.6",
-    "mkdocs-autoapi>=0.4.1",
+    "zensical>=0.0.73",
+    "mkdocstrings-python>=2.0.10",
     "ruff>=0.6.0",
 ]
 
@@ -50,6 +53,12 @@ docs = [
 [build-system]
 requires = ["uv_build>=0.11.25"]
 build-backend = "uv_build"
+
+[project.urls]
+Homepage = "https://finch-tensor.org/"
+Documentation = "https://finch-tensor.org/finch-tensor/"
+Repository = "https://github.com/finch-tensor/finch-tensor"
+Issues = "https://github.com/finch-tensor/finch-tensor/issues"
 
 [tool.uv.build-backend]
 module-name = "finch"
@@ -65,13 +74,12 @@ platforms = [
     "linux-64",
 ]
 preview = ["pixi-build"]
-requires-pixi = ">=0.71.0"
+requires-pixi = ">=0.72.0"
 
 # finch-tensor package definition
 
 [tool.pixi.package.build.backend]
 name = "pixi-build-python"
-version = "*"
 
 [tool.pixi.package.build.config]
 ignore-pypi-mapping = false
@@ -90,6 +98,7 @@ c-gcc = { features = ["c-gcc"], solve-group = "default" }
 c-clang = { features = ["c-clang"], solve-group = "default" }
 julia = { features = ["julia"], solve-group = "julia" }
 test-julia = { features = ["test", "julia"], solve-group = "julia" }
+fitting = { features = ["julia", "fitting"], solve-group = "julia" }
 benchmark-julia = { features = ["test", "julia", "benchmark"], solve-group = "julia" }
 docs = { features = ["docs"], solve-group = "default" }
 pre-commit = { features = ["pre-commit"], no-default-feature = true }
@@ -97,7 +106,8 @@ pre-commit = { features = ["pre-commit"], no-default-feature = true }
 # default feature definition
 
 [tool.pixi.dependencies]
-finch-tensor.path = "."
+finch-tensor = { path = "." }
+h5py = ">=3.16.0,<4"
 
 [tool.pixi.target.macos-arm64.dependencies]
 libblas = { version = "*", build = "*newaccelerate" }
@@ -154,7 +164,7 @@ default-environment = "test-mlir"
 args = [
     { arg = "njobs", default = "logical" },
 ]
-cmd = "pytest src/finch/tests/test_julia_backend.py -n {{ njobs }}"
+cmd = "pytest src/finch/tests/test_julia_backend.py src/finch/tests/test_julia_runtime.py src/finch/tests/test_accuracy.py src/finch/tests/test_errorlogger_stats.py -n {{ njobs }}"
 depends-on = [{task = "compile", environment = "test-julia"}]
 default-environment = "test-julia"
 
@@ -164,7 +174,7 @@ depends-on = [{task = "compile", environment = "benchmark"}]
 default-environment = "benchmark"
 
 [tool.pixi.feature.julia.tasks.benchmark-julia]
-cmd = "pytest --codspeed benchmarks/test_julia_boeing.py benchmarks/test_julia_bellman_ford.py benchmarks/test_galley.py"
+cmd = "pytest --codspeed-mode walltime benchmarks/test_julia_boeing.py benchmarks/test_julia_bellman_ford.py benchmarks/test_julia_interop.py benchmarks/test_galley.py"
 depends-on = [{task = "compile", environment = "benchmark-julia"}]
 default-environment = "benchmark-julia"
 
@@ -179,12 +189,25 @@ args = [
 cmd = "python scripts/run_array_api_tests.py -n {{ njobs }}"
 default-environment = "test"
 
+[tool.pixi.feature.test.tasks.compliance-suite]
+cmd = "sh -c 'test -d .pixi/binsparse-tests/.git || git clone --depth 1 https://github.com/Binsparse/binsparse-tests.git .pixi/binsparse-tests'"
+default-environment = "test"
+
+[tool.pixi.feature.test.tasks.compliance]
+args = [
+    { arg = "njobs", default = "logical" },
+]
+cmd = "pytest -n {{ njobs }} -m 'not zarr' --skips-file=test/compliance/skips.txt --override-ini addopts= .pixi/binsparse-tests/binsparse_tests/test_executables.py"
+env = { NPY_TO_BINSPARSE = "python $PIXI_PROJECT_ROOT/test/compliance/framework.py npy_to_binsparse", BINSPARSE_TO_NPY = "python $PIXI_PROJECT_ROOT/test/compliance/framework.py binsparse_to_npy", BINSPARSE_TO_BINSPARSE = "python $PIXI_PROJECT_ROOT/test/compliance/framework.py binsparse_to_binsparse" }
+depends-on = [{task = "compliance-suite", environment = "test"}]
+default-environment = "test"
+
 [tool.pixi.feature.docs.tasks.serve-docs]
-cmd = "mkdocs serve --strict"
+cmd = "zensical serve --strict"
 default-environment = "docs"
 
 [tool.pixi.feature.docs.tasks.build-docs]
-cmd = "mkdocs build --strict"
+cmd = "zensical build --strict"
 default-environment = "docs"
 
 [tool.pixi.feature.mindeps.dependencies]
@@ -194,7 +217,7 @@ python = "3.11.*"
 platforms = ["linux-amd64", "linux-arm64", "macos-arm64", "win-amd64"]
 
 [tool.pixi.feature.benchmark.dependencies]
-pytest-codspeed = "*"
+pytest-codspeed = ">=5"
 
 [tool.pixi.feature.julia]
 platforms = ["linux-amd64", "linux-arm64", "macos-arm64", "win-amd64"]
@@ -229,17 +252,17 @@ find-links = [{ url = "https://llvm.github.io/eudsl" }]
 mlir-python-bindings = "*"
 
 [tool.pixi.feature.pre-commit.dependencies]
-pre-commit = "*"
+prek = "*"
 
 [tool.pixi.feature.pre-commit.tasks]
-pre-commit-install = "pre-commit install"
+pre-commit-install = "prek install -f"
 
 [tool.pixi.feature.pre-commit.tasks.pre-commit]
 args = [
     { arg = "skip", default = "" },
 ]
 env = { "SKIP" = "{{ skip }}" }
-cmd = "pre-commit run -a"
+cmd = "prek run -a"
 
 
 [tool.ruff]
@@ -276,8 +299,8 @@ include = ["src"]
 exclude = ["**/reference"]
 
 [tool.ty.rules]
-invalid-method-override = "ignore"
-unresolved-import = "ignore"
+incompatible-method-override = "ignore"
+import-not-found = "ignore"
 blanket-ignore-comment = "error"
 unused-type-ignore-comment = "error"
 unused-ignore-comment = "error"
@@ -302,5 +325,7 @@ markers = [
     "parallel_c: tests that exercise C backend with OpenMP for parallel C code generation",
 ]
 testpaths = ["src"]
+# The tests of the fitting scripts import them as scripts.fitting.
+pythonpath = ["."]
 junit_family = "xunit2"
 strict = true

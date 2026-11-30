@@ -4,7 +4,13 @@ import math
 from abc import ABC, abstractmethod
 from typing import Any
 
-from .fill import AbstractFill, is_dynamic
+from .fill import (
+    AbstractFillFType,
+    DynamicFill,
+    DynamicFillFType,
+    StaticFill,
+    StaticFillFType,
+)
 from .ftypes import (
     CallableFType,
     FDTypeOrdered,
@@ -46,9 +52,7 @@ class FinchOperatorFType(CallableFType, ABC):
         raise AttributeError(f"{self} has no init_value")
 
     def repeat_operator(self) -> Any:
-        if self.is_idempotent:
-            return None
-        raise AttributeError(f"{self} has no repeat_operator")
+        return None
 
 
 class SingletonOperatorFType(ImmutableStructFType, FinchOperatorFType):
@@ -92,9 +96,14 @@ def is_idempotent(op: FinchOperatorFType) -> bool:
 
 
 def _specializable(val: Any) -> tuple[bool, Any]:
-    if isinstance(val, AbstractFill):
-        return not is_dynamic(val), val.value
-    return True, val
+    # A fill, or the fill of a format, may only be specialized on when static.
+    match val:
+        case StaticFill() | StaticFillFType():
+            return True, val.value
+        case DynamicFill() | DynamicFillFType():
+            return False, None
+        case _:
+            return True, val
 
 
 def is_identity(op: FinchOperatorFType, val: Any) -> bool:
@@ -107,13 +116,14 @@ def is_annihilator(op: FinchOperatorFType, val: Any) -> bool:
     return ok and op.is_annihilator(value)
 
 
-SPECIALIZABLE_VALUES = (0, 1, -1, math.inf, -math.inf)
+SPECIALIZABLE_VALUES = (0, 1, -1, 2, -2, math.inf, -math.inf)
 
 
 def is_specializable_value(val: Any) -> bool:
     """
-    A constant is only worth specializing on if some operator's identity or
-    annihilator rule can fire against it; see `SPECIALIZABLE_VALUES`.
+    A constant is only worth specializing on if the compiler can exploit its
+    value, e.g. when an operator's identity or annihilator rule can fire
+    against it; see `SPECIALIZABLE_VALUES`.
     """
     try:
         return any(bool(val == candidate) for candidate in SPECIALIZABLE_VALUES)
@@ -133,24 +143,23 @@ def init_value(op: FinchOperatorFType, arg: FType) -> Any:
     return op.init_value(arg)
 
 
-def fixpoint_type(op: CallableFType, z: Any, t: FType) -> FType:
+def fixpoint_type(op: CallableFType, z: AbstractFillFType, t: FType) -> FType:
     """
     Determines the fixpoint type after repeated calling the given operation.
 
     Args:
         op: The operation to evaluate.
-        z: The initial value.
+        z: The fill format of the initial value.
         t: The type to evaluate against.
 
     Returns:
         The fixpoint type.
     """
     s = set()
-    z_type = ftype(z)
-    r = z_type
+    r = z.element_type
     while r not in s:
         s.add(r)
-        r = return_type(op, z_type, t)
+        r = return_type(op, r, t)
     return r
 
 
@@ -190,11 +199,16 @@ def repeat_operator(op: FinchOperatorFType):
     """
     If there exists an operator g such that
     f(x, x, ..., x)  (n times)  is equal to g(x, n),
-    then return g.
+    then return g, and otherwise None. Idempotent operators (where g(x, n) is
+    x) have no repeat operator, so callers query `is_idempotent` separately.
     """
     return op.repeat_operator()
 
 
 def cansplitpush(op: FinchOperatorFType) -> bool:
     """Whether a reduction can split-push through the same operator expression."""
-    return repeat_operator(op) is not None and is_commutative(op) and is_associative(op)
+    return (
+        (repeat_operator(op) is not None or is_idempotent(op))
+        and is_commutative(op)
+        and is_associative(op)
+    )

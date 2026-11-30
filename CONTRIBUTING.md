@@ -60,7 +60,7 @@ case of failure, correct the version number and rerun the action.
 
 Pull requests must pass some formatting, linting, and typing checks before we can
 merge them. These checks can be run automatically before you make commits, which
-is why they are sometimes called "pre-commit hooks". We use [pre-commit](https://pre-commit.com/)
+is why they are sometimes called "pre-commit hooks". We use [prek](https://prek.j178.dev)
 to run these checks.
 
 To install pre-commit hooks to run before committing, run:
@@ -125,7 +125,8 @@ To regenerate regression test outputs, run pytest with the `--regen-all` flag. T
 who are curious can consult the [`pytest-regression` docs](https://pytest-regressions.readthedocs.io/en/latest/overview.html#using-data-regression).
 
 ### Documentation
-You can generate the documentation locally by running:
+We build documentation using [Zensical](https://zensical.org/). You can generate the
+documentation locally by running:
 
 ```bash
 pixi run build-docs

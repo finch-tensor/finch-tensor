@@ -1,4 +1,5 @@
 import builtins
+import cmath
 import math
 import operator
 from dataclasses import dataclass
@@ -16,11 +17,12 @@ from .algebra import (
 )
 from .fill import (
     AbstractFill,
+    AbstractFillFType,
     DynamicFill,
     DynamicFillError,
     StaticFill,
     as_fill,
-    is_dynamic,
+    is_static,
 )
 from .ftypes import (
     FDType,
@@ -86,14 +88,14 @@ class _AddFType(NAryFinchOperatorFType):
 
     is_commutative = True
 
-    def is_identity(self, arg: Any) -> builtins.bool:
-        return arg == 0
+    def is_identity(self, val: Any) -> builtins.bool:
+        return val == 0
 
-    def is_annihilator(self, arg: Any) -> builtins.bool:
+    def is_annihilator(self, val: Any) -> builtins.bool:
         try:
-            return np.isinf(arg)
+            return np.isinf(val)
         except (TypeError, ValueError):
-            # If arg is not a type that can be checked for infinity, it cannot
+            # If val is not a type that can be checked for infinity, it cannot
             # be an annihilator for addition.
             return False
 
@@ -133,14 +135,14 @@ class _MulFType(NAryFinchOperatorFType):
 
     is_commutative = True
 
-    def is_identity(self, arg: Any) -> builtins.bool:
-        return arg == 1
+    def is_identity(self, val: Any) -> builtins.bool:
+        return val == 1
 
     def repeat_operator(self):
         return pow
 
-    def is_distributive(self, other_op: "FinchOperatorFType") -> builtins.bool:
-        return isinstance(other_op, _AddFType | _SubFType)
+    def is_distributive(self, other: "FinchOperatorFType") -> builtins.bool:
+        return isinstance(other, _AddFType | _SubFType)
 
     def is_annihilator(self, val):
         return val == 0
@@ -195,8 +197,8 @@ class _TrueDivFType(BinaryFinchOperatorFType):
     def operator(self):
         return truediv
 
-    def is_identity(self, arg):
-        return arg == 1
+    def is_identity(self, val):
+        return val == 1
 
 
 class _TrueDiv(FinchOperator):
@@ -292,8 +294,8 @@ class _PowFType(BinaryFinchOperatorFType):
     def c_symbol(self) -> str:
         return "pow"
 
-    def is_identity(self, arg):
-        return arg == 1
+    def is_identity(self, val):
+        return val == 1
 
 
 class _Pow(FinchOperator):
@@ -316,8 +318,8 @@ class _LShiftFType(BinaryFinchOperatorFType):
     def operator(self):
         return lshift
 
-    def is_identity(self, arg):
-        return arg == 0
+    def is_identity(self, val):
+        return val == 0
 
 
 class _LShift(FinchOperator):
@@ -340,8 +342,8 @@ class _RShiftFType(BinaryFinchOperatorFType):
     def operator(self):
         return rshift
 
-    def is_identity(self, arg):
-        return arg == 0
+    def is_identity(self, val):
+        return val == 0
 
 
 class _RShift(FinchOperator):
@@ -370,14 +372,14 @@ class _AndFType(NAryFinchOperatorFType):
 
     is_idempotent = True
 
-    def is_identity(self, arg):
-        return arg == -1
+    def is_identity(self, val):
+        return val == -1
 
-    def is_annihilator(self, arg):
-        return not bool(arg)
+    def is_annihilator(self, val):
+        return not bool(val)
 
-    def is_distributive(self, other_op: "FinchOperatorFType") -> builtins.bool:
-        return isinstance(other_op, _OrFType | _XorFType)
+    def is_distributive(self, other: "FinchOperatorFType") -> builtins.bool:
+        return isinstance(other, _OrFType | _XorFType)
 
     def init_value(self, type_: FType) -> Any:
         assert isinstance(type_, FDType)
@@ -408,8 +410,8 @@ class _XorFType(NAryFinchOperatorFType):
 
     is_commutative = True
 
-    def is_identity(self, arg):
-        return arg == 0
+    def is_identity(self, val):
+        return val == 0
 
     def init_value(self, type_: FType) -> Any:
         assert isinstance(type_, FDType)
@@ -442,14 +444,14 @@ class _OrFType(NAryFinchOperatorFType):
 
     is_idempotent = True
 
-    def is_identity(self, arg):
-        return not bool(arg)
+    def is_identity(self, val):
+        return not bool(val)
 
-    def is_annihilator(self, arg):
-        return arg == -1
+    def is_annihilator(self, val):
+        return val == -1
 
-    def is_distributive(self, other_op: "FinchOperatorFType") -> builtins.bool:
-        return isinstance(other_op, _AndFType)
+    def is_distributive(self, other: "FinchOperatorFType") -> builtins.bool:
+        return isinstance(other, _AndFType)
 
     def init_value(self, type_: FType) -> Any:
         assert isinstance(type_, FDType)
@@ -787,16 +789,17 @@ class _LogicalAndFType(BinaryFinchOperatorFType):
     def is_annihilator(self, val) -> builtins.bool:
         return not builtins.bool(val)
 
-    def is_distributive(self, other_op: FinchOperatorFType) -> builtins.bool:
-        return isinstance(other_op, _LogicalOrFType | _LogicalXorFType)
+    def is_distributive(self, other: FinchOperatorFType) -> builtins.bool:
+        return isinstance(other, _LogicalOrFType | _LogicalXorFType)
 
     def init_value(self, type_: FType) -> Any:
         return True
 
 
 class _LogicalAnd(FinchOperator):
-    def __call__(self, a, b):
-        return np.logical_and(a, b)
+    def __call__(self, *args):
+        # Associative, so calls may carry more than two operands, like add's.
+        return reduce(np.logical_and, args)
 
     def __repr__(self) -> str:
         return "logical_and"
@@ -826,16 +829,17 @@ class _LogicalOrFType(BinaryFinchOperatorFType):
     def is_annihilator(self, val) -> builtins.bool:
         return builtins.bool(val)
 
-    def is_distributive(self, other_op: FinchOperatorFType) -> builtins.bool:
-        return isinstance(other_op, _LogicalAndFType)
+    def is_distributive(self, other: FinchOperatorFType) -> builtins.bool:
+        return isinstance(other, _LogicalAndFType)
 
     def init_value(self, type_: FType) -> Any:
         return False
 
 
 class _LogicalOr(FinchOperator):
-    def __call__(self, a, b):
-        return np.logical_or(a, b)
+    def __call__(self, *args):
+        # Associative, so calls may carry more than two operands, like add's.
+        return reduce(np.logical_or, args)
 
     def __repr__(self) -> str:
         return "logical_or"
@@ -1470,9 +1474,23 @@ class _Same(FinchOperator):
             res = rsame_method(a)
             if res is not NotImplemented:
                 return res
+        if isinstance(a, tuple) and isinstance(b, tuple):
+            # Tuples are scalars, which are the same when all their fields are.
+            return len(a) == len(b) and all(
+                builtins.bool(self(x, y)) for x, y in zip(a, b, strict=True)
+            )
+        # Like Julia's isequal, which Finch.jl compares fills with: NaNs are the
+        # same as each other, but -0.0 is not the same as 0.0. Equal values
+        # differ in sign only when they are zeros, so the signs (of both parts
+        # of a complex value) are compared alongside equality.
         try:
+            same_signs = np.logical_and(
+                np.equal(np.signbit(np.real(a)), np.signbit(np.real(b))),
+                np.equal(np.signbit(np.imag(a)), np.signbit(np.imag(b))),
+            )
             return np.logical_or(
-                np.equal(a, b), np.logical_and(np.isnan(a), np.isnan(b))
+                np.logical_and(np.equal(a, b), same_signs),
+                np.logical_and(np.isnan(a), np.isnan(b)),
             )
         except TypeError:
             return np.equal(a, b)
@@ -1488,15 +1506,63 @@ class _Same(FinchOperator):
 same = _Same()
 
 
-def samehash(a: Any):
-    samehash_method = getattr(a, "__samehash__", None)
-    if samehash_method is not None:
-        res = samehash_method()
-        if res is not NotImplemented:
-            return res
-    if np.all(same(a, a)) and not np.array_equal(a, a):
-        return ("nan", ftype(a))
-    return a
+class _CanonicalFType(SingletonOperatorFType):
+    @property
+    def operator(self):
+        return canonical
+
+    arity = 1
+
+    def return_type(self, a: FType) -> FType:  # type: ignore[override]
+        return a
+
+
+# NumPy has no complex NaN constant, so this one stands in for `np.nan`.
+_numpy_complex_nan = np.complex128(complex(np.nan, np.nan))
+
+
+class _Canonical(FinchOperator):
+    """
+    canonical(x) represents every value which is `same` as x, so
+    `hash(canonical(x))` is a hash consistent with `same`. NaNs hash by identity,
+    so each kind of NaN is one object: one complex NaN for NumPy complex values,
+    `cmath.nanj` for Python complex values, `np.nan` for NumPy floats and
+    `math.nan` for Python floats. Other values are their own canonical value
+    (-0.0 is not `same` as 0.0, so it stays -0.0). Tuples are scalars, whose
+    fields are made canonical. Override with
+    `__canonical__`, alongside `__same__`.
+    """
+
+    def __call__(self, a: Any):
+        canonical_method = getattr(a, "__canonical__", None)
+        if canonical_method is not None:
+            res = canonical_method()
+            if res is not NotImplemented:
+                return res
+        match a:
+            case tuple():
+                return tuple(self(x) for x in a)
+            # NumPy floats subclass Python floats, so they are matched first.
+            case np.complexfloating() if np.isnan(a):
+                return _numpy_complex_nan
+            case complex() if cmath.isnan(a):
+                return cmath.nanj
+            case np.floating() if np.isnan(a):
+                return np.nan
+            case float() if math.isnan(a):
+                return math.nan
+            case _:
+                return a
+
+    def __repr__(self) -> str:
+        return "canonical"
+
+    @property
+    def ftype(self):
+        return _CanonicalFType()
+
+
+canonical = _Canonical()
 
 
 class _NotSameFType(ComparisonFinchOperatorFType):
@@ -2244,7 +2310,7 @@ sign = _Sign()
 
 @dataclass(unsafe_hash=True)
 class _InitWriteFType(ImmutableStructFType, FinchOperatorFType):
-    fill: AbstractFill
+    fill_type: AbstractFillFType
 
     @property
     def struct_name(self):
@@ -2252,7 +2318,7 @@ class _InitWriteFType(ImmutableStructFType, FinchOperatorFType):
 
     @property
     def struct_fields(self):
-        return [("value", self.fill.ftype)]
+        return [("value", self.fill_type.element_type)]
 
     def __call__(self, value):
         if isinstance(value, _InitWrite) and value.ftype == self:
@@ -2261,13 +2327,15 @@ class _InitWriteFType(ImmutableStructFType, FinchOperatorFType):
 
     def from_fields(self, value):
         fill = (
-            DynamicFill(value, self.fill.ftype) if is_dynamic(self.fill) else self.fill
+            StaticFill(self.fill_type.value)
+            if is_static(self.fill_type)
+            else DynamicFill(value, self.fill_type.element_type)
         )
         return _InitWrite(fill)
 
     def is_identity(self, val):
-        return not is_dynamic(self.fill) and builtins.bool(
-            np.all(same(val, self.fill.value))
+        return is_static(self.fill_type) and builtins.bool(
+            same(val, self.fill_type.value)
         )
 
     def return_type(self, *args: FType) -> FType:
@@ -2288,8 +2356,8 @@ class _InitWrite(FinchOperator):
     field; pass such operators through callable expressions in compiled code.
     """
 
-    def __init__(self, value):
-        self.fill = as_fill(value)
+    def __init__(self, fill: AbstractFill):
+        self.fill = fill
 
     @property
     def value(self):
@@ -2297,7 +2365,7 @@ class _InitWrite(FinchOperator):
 
     @property
     def ftype(self):
-        return _InitWriteFType(self.fill)
+        return _InitWriteFType(self.fill.ftype)
 
     def __eq__(self, other):
         return (
@@ -2317,7 +2385,80 @@ class _InitWrite(FinchOperator):
 
 
 def init_write(value):
-    return _InitWrite(value)
+    # The value may be raw, which is a static fill.
+    return _InitWrite(as_fill(value))
+
+
+@dataclass(unsafe_hash=True)
+class _DropFillFType(ImmutableStructFType, FinchOperatorFType):
+    fill_type: AbstractFillFType
+    arity = 1
+
+    @property
+    def struct_name(self):
+        return "DropFill"
+
+    @property
+    def struct_fields(self):
+        return [("value", self.fill_type.element_type)]
+
+    def __call__(self, value):
+        if isinstance(value, _DropFill) and value.ftype == self:
+            return value
+        raise TypeError(f"Expected a drop_fill of type {self}")
+
+    def from_fields(self, value):
+        fill = (
+            StaticFill(self.fill_type.value)
+            if is_static(self.fill_type)
+            else DynamicFill(value, self.fill_type.element_type)
+        )
+        return _DropFill(fill)
+
+    def return_type(self, *args: FType) -> FType:
+        if len(args) != 1:
+            raise TypeError("drop_fill expects one argument")
+        return args[0]
+
+
+class _DropFill(FinchOperator):
+    """
+    drop_fill(z)(x) returns x. It marks the value a query writes, so that the
+    query is compiled to write it only where it isn't z, the value which an
+    entry left unwritten has, or which leaves the entry as it was.
+    """
+
+    def __init__(self, fill: AbstractFill):
+        self.fill = fill
+
+    @property
+    def value(self):
+        return self.fill.value
+
+    @property
+    def ftype(self):
+        return _DropFillFType(self.fill.ftype)
+
+    def __eq__(self, other):
+        return (
+            isinstance(other, _DropFill)
+            and self.fill == other.fill
+            and StaticFill(self.value) == StaticFill(other.value)
+        )
+
+    def __hash__(self):
+        return hash((type(self), self.fill, StaticFill(self.value)))
+
+    def __call__(self, x: Any):
+        return x
+
+    def __repr__(self) -> str:
+        return f"drop_fill({self.value!r})"
+
+
+def drop_fill(value):
+    # The value may be raw, which is a static fill.
+    return _DropFill(as_fill(value))
 
 
 class _OverwriteFType(SingletonOperatorFType):
@@ -2382,7 +2523,7 @@ first_arg = _FirstArg()
 
 @dataclass(unsafe_hash=True)
 class _ChooseFType(ImmutableStructFType, FinchOperatorFType):
-    fill: AbstractFill
+    fill_type: AbstractFillFType
 
     @property
     def struct_name(self):
@@ -2390,23 +2531,28 @@ class _ChooseFType(ImmutableStructFType, FinchOperatorFType):
 
     @property
     def struct_fields(self):
-        return [("fill_value", self.fill.ftype)]
+        return [("fill_value", self.fill_type.element_type)]
 
     def from_fields(self, fill_value):
         fill = (
-            DynamicFill(fill_value, self.fill.ftype)
-            if is_dynamic(self.fill)
-            else self.fill
+            StaticFill(self.fill_type.value)
+            if is_static(self.fill_type)
+            else DynamicFill(fill_value, self.fill_type.element_type)
         )
         return _Choose(fill)
 
     arity = math.inf
 
     is_associative = True
+    # Choose may return any of its non-fill arguments, so reordering them is
+    # allowed, even though the Python implementation returns the first one.
+    is_commutative = True
+
+    is_idempotent = True
 
     def return_type(self, *args: FType) -> FType:
         if not args:
-            return self.fill.ftype
+            return self.fill_type.element_type
         result_arg = args[0]
         assert isinstance(result_arg, FDType)
         result: FDType = result_arg
@@ -2416,20 +2562,20 @@ class _ChooseFType(ImmutableStructFType, FinchOperatorFType):
         return result
 
     def is_identity(self, val: Any) -> builtins.bool:
-        return not is_dynamic(self.fill) and builtins.bool(
-            np.all(same(val, self.fill.value))
+        return is_static(self.fill_type) and builtins.bool(
+            same(val, self.fill_type.value)
         )
 
     def init_value(self, type_: FType) -> Any:
         assert isinstance(type_, FDType)
-        if is_dynamic(self.fill):
-            raise DynamicFillError("A dynamic choose has no static initial value")
-        return type_(self.fill.value)
+        if is_static(self.fill_type):
+            return type_(self.fill_type.value)
+        raise DynamicFillError("A dynamic choose has no static initial value")
 
 
 class _Choose(FinchOperator):
-    def __init__(self, fill_value):
-        self.fill = as_fill(fill_value)
+    def __init__(self, fill: AbstractFill):
+        self.fill = fill
 
     @property
     def fill_value(self):
@@ -2439,11 +2585,11 @@ class _Choose(FinchOperator):
         return (
             isinstance(other, _Choose)
             and self.fill == other.fill
-            and builtins.bool(np.all(same(self.fill_value, other.fill_value)))
+            and builtins.bool(same(self.fill_value, other.fill_value))
         )
 
     def __hash__(self):
-        return hash((type(self), self.fill, samehash(self.fill_value)))
+        return hash((type(self), self.fill, canonical(self.fill_value)))
 
     def __call__(self, *args: Any) -> Any:
         for arg in args:
@@ -2456,11 +2602,12 @@ class _Choose(FinchOperator):
 
     @property
     def ftype(self):
-        return _ChooseFType(self.fill)
+        return _ChooseFType(self.fill.ftype)
 
 
 def choose(fill_value):
-    return _Choose(fill_value)
+    # The value may be raw, which is a static fill.
+    return _Choose(as_fill(fill_value))
 
 
 class _IdentityFType(SingletonOperatorFType):
@@ -3077,66 +3224,6 @@ def root_scaled_negative_power(exponent: float):
     return _RootScaledNegativePower(exponent)
 
 
-class _ScansearchFType(SingletonOperatorFType):
-    @property
-    def operator(self):
-        return scansearch
-
-    arity = 4
-
-    def return_type(self, arr: FType, x: FType, lo: FType, hi: FType) -> FType:  # type: ignore[override]
-        return hi
-
-
-class _Scansearch(FinchOperator):
-    """
-    Scansearch is a search operator that performs a scan search on a sorted array.
-
-    It takes an array `arr`, a value `x`, and search bounds `lo` and `hi`, and returns
-    the index of the smallest element in `arr` that is greater than or equal to `x`.
-    If all elements in `arr` are less than `x`, it returns `hi`.
-    """
-
-    @staticmethod
-    def _func(
-        arr: np.ndarray, x: np.integer, lo: np.integer, hi: np.integer
-    ) -> np.integer:
-        dtype = np.array(lo).dtype.type
-        u = dtype(1)
-        d = dtype(1)
-        p = lo
-
-        # searching for binary search bounds
-        while p < hi and arr[p] < x:
-            d <<= 0x01
-            p += d
-        lo = p - d
-        hi = builtins.min(p, hi) + u  # type: ignore[call-overload]
-
-        # binary searching within those bounds
-        while lo < hi - u:
-            m = lo + ((hi - lo) >> 0x01)
-            if arr[m] < x:
-                lo = m
-            else:
-                hi = m
-
-        return hi
-
-    def __call__(self, *args, **kwargs):
-        return self._func(*args, **kwargs)
-
-    def __repr__(self) -> str:
-        return "scansearch"
-
-    @property
-    def ftype(self):
-        return _ScansearchFType()
-
-
-scansearch = _Scansearch()
-
-
 class _ResizeIfSmallerFType(SingletonOperatorFType):
     @property
     def operator(self):
@@ -3205,6 +3292,7 @@ __all__ = [
     "atan",
     "atan2",
     "atanh",
+    "canonical",
     "ceil",
     "choose",
     "clip",
@@ -3275,11 +3363,9 @@ __all__ = [
     "round",
     "rshift",
     "same",
-    "samehash",
     "scaled_negative_power",
     "scaled_power",
     "scaled_square",
-    "scansearch",
     "sign",
     "signbit",
     "sin",

@@ -18,6 +18,7 @@ from finch.algebra import (
     ffuncs,
     ftype,
 )
+from finch.autoschedule.util import fuse_loop_order
 from finch.codegen import (
     CCompiler,
     CGenerator,
@@ -44,7 +45,7 @@ def custom_callable_program():
         struct_fields = [("offset", dtype)]
         c_symbol = "+"
 
-        def from_fields(self, offset):
+        def from_fields(self, offset, /):
             return Shift(offset)
 
         def return_type(self, *args):
@@ -57,8 +58,8 @@ def custom_callable_program():
         def numba_name(self):
             return "+"
 
-        def numba_function_call(self, op, ctx, *args):
-            offset = ctx(asm.GetAttr(op, asm.Literal("offset")))
+        def numba_function_call(self, val, ctx, *args):
+            offset = ctx(asm.GetAttr(val, asm.Literal("offset")))
             return f"({ctx(args[0])} + {offset})"
 
         def mlir_name(self):
@@ -419,24 +420,31 @@ def test_simplification_uses_callable_expression_type(ir):
 @pytest.mark.parametrize("compiler", [ntn.NotationInterpreter(), NotationCompiler()])
 @pytest.mark.parametrize("fill", [0, 3])
 def test_logic_lowering_preserves_literal_callee(compiler, fill):
-    from finch.autoschedule import NotationGenerator
+    from finch.autoschedule import CompilerFormLowerer, LogicCapture, NotationGenerator
     from finch.tensor import BufferizedNDArray
 
     op = lgc.Literal(ffuncs.choose(StaticFill(np.int64(fill))))
-    source, output, index = lgc.Alias("source"), lgc.Alias("output"), lgc.Field("i")
+    source, output, index = (
+        lgc.HardAlias("source"),
+        lgc.HardAlias("output"),
+        lgc.Field("i"),
+    )
     expression = lgc.MapJoin(
         op, (lgc.Table(source, (index,)), lgc.Literal(np.int64(9)))
     )
     plan = lgc.Plan(
         (
-            lgc.Query(
-                lgc.Table(output, (index,)),
-                lgc.Aggregate(
-                    lgc.Literal(ffuncs.overwrite),
-                    lgc.Literal(np.int64(0)),
-                    lgc.Reorder(expression, (index,)),
-                    (),
+            fuse_loop_order(
+                lgc.Query(
+                    lgc.Table(output, (index,)),
+                    lgc.Aggregate(
+                        lgc.Literal(ffuncs.overwrite),
+                        lgc.Literal(np.int64(0)),
+                        expression,
+                        (),
+                    ),
                 ),
+                (index,),
             ),
             lgc.Produces((output,)),
         )
@@ -445,7 +453,9 @@ def test_logic_lowering_preserves_literal_callee(compiler, fill):
     src = BufferizedNDArray.from_numpy(values)
     out = BufferizedNDArray.from_numpy(np.zeros_like(values))
     bindings = {source: ftype(src), output: ftype(out)}
-    program = NotationGenerator()(plan, bindings, {}, None)
+    capture = LogicCapture()
+    CompilerFormLowerer(capture)(plan, bindings, {}, None)
+    program = NotationGenerator()(capture.last_prgm, bindings, {}, None)
     module = compiler(program)
     module.main(src, out)
     np.testing.assert_array_equal(out.to_numpy(), np.where(values == fill, 9, values))
@@ -463,8 +473,8 @@ def test_callable_without_algebraic_properties(ir):
         def __hash__(self):
             return hash(type(self))
 
-        def __call__(self, value):
-            return value
+        def __call__(self, val):
+            return val
 
         def return_type(self, *args):
             return args[0]

@@ -4,33 +4,30 @@ import itertools
 from collections.abc import Mapping, MutableMapping
 from typing import Generic, TypeVar
 
-from finch.autoschedule.factorizer.galley_factorizer import insert_statistics
-from finch.autoschedule.tensor_stats import TensorStats
+from finch.autoschedule.cost_models import LOOP_COST_MODEL, CostModel, Prefix
+from finch.autoschedule.protocolizer.protocolize import merged_expr
 from finch.autoschedule.tensor_stats.numeric_stats import NumericStats
+from finch.autoschedule.tensor_stats.stats_interpreter import (
+    StatsInterpreter,
+    StatsMachine,
+)
 from finch.finch_logic import (
     Aggregate,
     Alias,
     Field,
+    Literal,
     LogicExpression,
     LogicLoader,
     Plan,
     Query,
-    Reorder,
+    QueryInto,
     StatsFactory,
     Table,
 )
 
-from .loop_order_cost import (
-    cost_of_reformat,
-    get_conjunctive_and_disjunctive_inputs,
-    get_prefix_cost,
-    loop_order_cost,
-    needs_reformat,
-)
-from .loop_order_greedy import connected_loop_candidates, greedy_loop_order
-from .loop_ordering import AbstractLoopOrderer
+from .loop_order_greedy import greedy_loop_order
+from .loop_ordering import AbstractLoopOrderer, galloping, with_loop_order
 
-TS = TypeVar("TS", bound=TensorStats)
 NS = TypeVar("NS", bound=NumericStats)
 
 
@@ -41,53 +38,54 @@ def loop_order_bfs(
     output_vars: tuple[Field, ...] | None = None,
     *,
     k: int | None = None,
+    cost_model: CostModel[Prefix] | None = None,
 ) -> tuple[Field, ...]:
-    all_vars = tuple(expr.fields())
+    """Search prefixes with nonnegative incremental model costs as lower bounds."""
+    if cost_model is None:
+        cost_model = LOOP_COST_MODEL
+    machine = StatsMachine(stats_factory, dict(stats_bindings))
+    match expr:
+        case Aggregate(arg=arg):
+            pass
+        case _:
+            arg = expr
+    fields = (*arg.fields(), *(expr.fields() if output_vars is None else output_vars))
+    all_vars = tuple(dict.fromkeys(fields))
     if not all_vars:
         return ()
 
-    conjunct_stats, disjunct_stats = get_conjunctive_and_disjunctive_inputs(
-        expr, stats_factory, dict(stats_bindings), {}
+    best_order = greedy_loop_order(
+        expr, stats_factory, stats_bindings, output_vars, cost_model=cost_model
     )
-    unique_stats = list(
-        {id(s): s for s in itertools.chain(conjunct_stats, disjunct_stats)}.values()
+    best_cost = sum(
+        cost_model.predict_component_cost(
+            Prefix(best_order[:n], expr, output_vars), machine
+        )
+        for n in range(len(best_order) + 1)
     )
-
-    best_order = greedy_loop_order(expr, stats_factory, stats_bindings, output_vars)
-    best_cost = loop_order_cost(
-        expr, best_order, stats_factory, stats_bindings, output_vars
+    initial_cost = cost_model.predict_component_cost(
+        Prefix((), expr, output_vars), machine
     )
-    prev_new_optimal_orders: list[tuple[tuple[Field, ...], float]] = [((), 0.0)]
+    prev_new_optimal_orders: list[tuple[tuple[Field, ...], float]] = [
+        ((), initial_cost)
+    ]
 
     for _ in all_vars:
         new_optimal_orders: list[tuple[tuple[Field, ...], float]] = []
         for prefix, prefix_cost in prev_new_optimal_orders:
             prefix_set = set(prefix)
+            # The fields stay in the order of all_vars, so ties break the same
+            # way in every process.
             remaining = [field for field in all_vars if field not in prefix_set]
-            # Preserves remaining / all_vars order (see connected_loop_candidates).
-            candidates = connected_loop_candidates(
-                prefix, remaining, conjunct_stats, disjunct_stats
-            )
-            for field in candidates:
+            for field in remaining:
                 new_prefix = prefix + (field,)
-                new_cost = prefix_cost + get_prefix_cost(
-                    new_prefix,
-                    conjunct_stats,
-                    disjunct_stats,
-                    stats_factory,
-                    output_vars,
+                new_cost = prefix_cost + cost_model.predict_component_cost(
+                    Prefix(new_prefix, expr, output_vars), machine
                 )
                 if new_cost >= best_cost:
                     continue
                 if len(new_prefix) == len(all_vars):
-                    reformat_cost = sum(
-                        cost_of_reformat(stat)
-                        for stat in unique_stats
-                        if needs_reformat(stat, new_prefix)
-                    )
-                    total_cost = new_cost + reformat_cost
-                    if total_cost < best_cost:
-                        best_order, best_cost = new_prefix, total_cost
+                    best_order, best_cost = new_prefix, new_cost
                 else:
                     new_optimal_orders.append((new_prefix, new_cost))
         if k is not None:
@@ -103,54 +101,54 @@ def loop_order_dfs(
     stats_factory: StatsFactory[NS],
     stats_bindings: MutableMapping[Alias, NS],
     output_vars: tuple[Field, ...] | None = None,
+    *,
+    cost_model: CostModel[Prefix] | None = None,
 ) -> tuple[Field, ...]:
-    all_vars = tuple(expr.fields())
+    """Search prefixes with nonnegative incremental model costs as lower bounds."""
+    if cost_model is None:
+        cost_model = LOOP_COST_MODEL
+    machine = StatsMachine(stats_factory, dict(stats_bindings))
+    match expr:
+        case Aggregate(arg=arg):
+            pass
+        case _:
+            arg = expr
+    fields = (*arg.fields(), *(expr.fields() if output_vars is None else output_vars))
+    all_vars = tuple(dict.fromkeys(fields))
     if not all_vars:
         return ()
 
-    conjunct_stats, disjunct_stats = get_conjunctive_and_disjunctive_inputs(
-        expr, stats_factory, stats_bindings, {}
+    best_order = greedy_loop_order(
+        expr, stats_factory, stats_bindings, output_vars, cost_model=cost_model
     )
-    unique_stats = list(
-        {id(s): s for s in itertools.chain(conjunct_stats, disjunct_stats)}.values()
+    best_cost = sum(
+        cost_model.predict_component_cost(
+            Prefix(best_order[:n], expr, output_vars), machine
+        )
+        for n in range(len(best_order) + 1)
     )
-
-    best_order = greedy_loop_order(expr, stats_factory, stats_bindings, output_vars)
-    best_cost = loop_order_cost(
-        expr, best_order, stats_factory, stats_bindings, output_vars
+    initial_cost = cost_model.predict_component_cost(
+        Prefix((), expr, output_vars), machine
     )
-    stack: list[tuple[tuple[Field, ...], float]] = [((), 0.0)]
+    stack: list[tuple[tuple[Field, ...], float]] = [((), initial_cost)]
 
     while stack:
         prefix, prefix_cost = stack.pop()
         prefix_set = set(prefix)
+        # The fields stay in the order of all_vars, so ties break the same way
+        # in every process.
         remaining = [field for field in all_vars if field not in prefix_set]
         children: list[tuple[tuple[Field, ...], float]] = []
 
-        # Preserves remaining / all_vars order (see connected_loop_candidates).
-        candidates = connected_loop_candidates(
-            prefix, remaining, conjunct_stats, disjunct_stats
-        )
-        for field in candidates:
+        for field in remaining:
             new_prefix = prefix + (field,)
-            new_cost = prefix_cost + get_prefix_cost(
-                new_prefix,
-                conjunct_stats,
-                disjunct_stats,
-                stats_factory,
-                output_vars,
+            new_cost = prefix_cost + cost_model.predict_component_cost(
+                Prefix(new_prefix, expr, output_vars), machine
             )
             if new_cost >= best_cost:
                 continue
             if len(new_prefix) == len(all_vars):
-                reformat_cost = sum(
-                    cost_of_reformat(stat)
-                    for stat in unique_stats
-                    if needs_reformat(stat, new_prefix)
-                )
-                total_cost = new_cost + reformat_cost
-                if total_cost < best_cost:
-                    best_order, best_cost = new_prefix, total_cost
+                best_order, best_cost = new_prefix, new_cost
             else:
                 children.append((new_prefix, new_cost))
 
@@ -165,23 +163,34 @@ def loop_order_brute_force(
     stats_factory: StatsFactory[NS],
     stats_bindings: Mapping[Alias, NS],
     output_vars: tuple[Field, ...] | None = None,
+    *,
+    cost_model: CostModel[Prefix] | None = None,
 ) -> tuple[Field, ...]:
-    """Pick the loop order with the lowest ``loop_order_cost`` over all permutations.
+    """Pick the loop order with the lowest model cost over all permutations.
 
     Ties keep the first permutation in ``expr.fields()`` order. Exponential in the
     number of indices; intended as an oracle for small nests and benchmarks.
     """
-    all_vars = tuple(expr.fields())
-    if len(all_vars) == 0:
-        return ()
-
-    best_order = all_vars
-    best_cost = loop_order_cost(
-        expr, best_order, stats_factory, stats_bindings, output_vars
-    )
+    if cost_model is None:
+        cost_model = LOOP_COST_MODEL
+    machine = StatsMachine(stats_factory, dict(stats_bindings))
+    match expr:
+        case Aggregate(arg=arg):
+            pass
+        case _:
+            arg = expr
+    fields = (*arg.fields(), *(expr.fields() if output_vars is None else output_vars))
+    all_vars = tuple(dict.fromkeys(fields))
+    best_order = ()
+    best_cost = float("inf")
     for order in itertools.permutations(all_vars):
-        cost = loop_order_cost(expr, order, stats_factory, stats_bindings, output_vars)
-        if cost < best_cost:
+        cost = sum(
+            cost_model.predict_component_cost(
+                Prefix(order[:n], expr, output_vars), machine
+            )
+            for n in range(len(order) + 1)
+        )
+        if not best_order or cost < best_cost:
             best_order, best_cost = order, cost
     return best_order
 
@@ -192,8 +201,10 @@ class BFSLoopOrderer(AbstractLoopOrderer, Generic[NS]):
         ctx: LogicLoader | None = None,
         *,
         k: int | None = None,
+        cost_model: CostModel[Prefix] | None = None,
     ):
         super().__init__(ctx)
+        self.cost_model = cost_model if cost_model is not None else LOOP_COST_MODEL
         self.k = k
 
     def set_loop_orders(
@@ -203,31 +214,45 @@ class BFSLoopOrderer(AbstractLoopOrderer, Generic[NS]):
         stats_factory: StatsFactory[NS],
     ) -> Plan:
         stats_bindings = dict(stats)
-        cache: dict[object, NS] = {}
 
         new_queries = []
         for query in prgm.bodies[:-1]:
             match query:
-                case Query(Table(_, out_idxs) as lhs, Aggregate(op, init, arg, idxs)):
+                case QueryInto(_, _, Literal()):
+                    new_queries.append(query)
+                case Query(Table(_, out_idxs), Aggregate()) | QueryInto(
+                    Table(_, out_idxs), _, _
+                ):
+                    arg = galloping(merged_expr(query))
                     idxs_2 = loop_order_bfs(
-                        arg, stats_factory, stats_bindings, out_idxs, k=self.k
+                        arg,
+                        stats_factory,
+                        stats_bindings,
+                        out_idxs,
+                        k=self.k,
+                        cost_model=self.cost_model,
                     )
-                    new_queries.append(
-                        Query(lhs, Aggregate(op, init, Reorder(arg, idxs_2), idxs))
-                    )
+                    new_queries.append(with_loop_order(query, idxs_2))
                 case Query(_, Table(Alias(), _)) as q:
                     new_queries.append(q)
                 case _:
                     raise Exception(f"Invalid node: {query} in BFSLoopOrderer")
 
-            insert_statistics(
-                stats_factory, query, stats_bindings, replace=False, cache=cache
-            )
+            StatsInterpreter(stats_factory)(query, stats_bindings)
 
         return Plan(tuple(new_queries + [prgm.bodies[-1]]))
 
 
 class DFSLoopOrderer(AbstractLoopOrderer, Generic[NS]):
+    def __init__(
+        self,
+        ctx: LogicLoader | None = None,
+        *,
+        cost_model: CostModel[Prefix] | None = None,
+    ):
+        super().__init__(ctx)
+        self.cost_model = cost_model if cost_model is not None else LOOP_COST_MODEL
+
     def set_loop_orders(
         self,
         prgm: Plan,
@@ -235,31 +260,44 @@ class DFSLoopOrderer(AbstractLoopOrderer, Generic[NS]):
         stats_factory: StatsFactory[NS],
     ) -> Plan:
         stats_bindings = dict(stats)
-        cache: dict[object, NS] = {}
 
         new_queries = []
         for query in prgm.bodies[:-1]:
             match query:
-                case Query(Table(_, out_idxs) as lhs, Aggregate(op, init, arg, idxs)):
+                case QueryInto(_, _, Literal()):
+                    new_queries.append(query)
+                case Query(Table(_, out_idxs), Aggregate()) | QueryInto(
+                    Table(_, out_idxs), _, _
+                ):
+                    arg = galloping(merged_expr(query))
                     idxs_2 = loop_order_dfs(
-                        arg, stats_factory, stats_bindings, out_idxs
+                        arg,
+                        stats_factory,
+                        stats_bindings,
+                        out_idxs,
+                        cost_model=self.cost_model,
                     )
-                    new_queries.append(
-                        Query(lhs, Aggregate(op, init, Reorder(arg, idxs_2), idxs))
-                    )
+                    new_queries.append(with_loop_order(query, idxs_2))
                 case Query(_, Table(Alias(), _)) as q:
                     new_queries.append(q)
                 case _:
                     raise Exception(f"Invalid node: {query} in DFSLoopOrderer")
 
-            insert_statistics(
-                stats_factory, query, stats_bindings, replace=False, cache=cache
-            )
+            StatsInterpreter(stats_factory)(query, stats_bindings)
 
         return Plan(tuple(new_queries + [prgm.bodies[-1]]))
 
 
 class BruteForceLoopOrderer(AbstractLoopOrderer, Generic[NS]):
+    def __init__(
+        self,
+        ctx: LogicLoader | None = None,
+        *,
+        cost_model: CostModel[Prefix] | None = None,
+    ):
+        super().__init__(ctx)
+        self.cost_model = cost_model if cost_model is not None else LOOP_COST_MODEL
+
     def set_loop_orders(
         self,
         prgm: Plan,
@@ -267,25 +305,29 @@ class BruteForceLoopOrderer(AbstractLoopOrderer, Generic[NS]):
         stats_factory: StatsFactory[NS],
     ) -> Plan:
         stats_bindings = dict(stats)
-        cache: dict[object, NS] = {}
 
         new_queries = []
         for query in prgm.bodies[:-1]:
             match query:
-                case Query(Table(_, out_idxs) as lhs, Aggregate(op, init, arg, idxs)):
+                case QueryInto(_, _, Literal()):
+                    new_queries.append(query)
+                case Query(Table(_, out_idxs), Aggregate()) | QueryInto(
+                    Table(_, out_idxs), _, _
+                ):
+                    arg = galloping(merged_expr(query))
                     idxs_2 = loop_order_brute_force(
-                        arg, stats_factory, stats_bindings, out_idxs
+                        arg,
+                        stats_factory,
+                        stats_bindings,
+                        out_idxs,
+                        cost_model=self.cost_model,
                     )
-                    new_queries.append(
-                        Query(lhs, Aggregate(op, init, Reorder(arg, idxs_2), idxs))
-                    )
+                    new_queries.append(with_loop_order(query, idxs_2))
                 case Query(_, Table(Alias(), _)) as q:
                     new_queries.append(q)
                 case _:
                     raise Exception(f"Invalid node: {query} in BruteForceLoopOrderer")
 
-            insert_statistics(
-                stats_factory, query, stats_bindings, replace=False, cache=cache
-            )
+            StatsInterpreter(stats_factory)(query, stats_bindings)
 
         return Plan(tuple(new_queries + [prgm.bodies[-1]]))

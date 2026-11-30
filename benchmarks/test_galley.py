@@ -30,8 +30,8 @@ from finch.autoschedule.tensor_stats import DCStatsFactory
 from finch.compile_jl.compiler import FinchJLCompiler
 from finch.compile_jl.julia import julia_available
 from finch.finch_logic import (
-    Alias,
     Field,
+    HardAlias,
     LogicSimplify,
     Plan,
     Produces,
@@ -62,16 +62,13 @@ def _plan_from_lazy(expr):
     Build the same `Plan` as `finch.interface.fuse.compute`.
     """
     args = (expr,)
-    vars_ = tuple(Alias(gensym("A")) for _ in args)
+    vars_ = tuple(HardAlias(gensym("A")) for _ in args)
     ctx = args[0].ctx.join()
-    bodies = tuple(
-        Query(
-            var,
-            Table(a.data, tuple(Field(gensym("i")) for _ in range(len(a.shape)))),
-        )
-        for a, var in zip(args, vars_, strict=True)
-    )
-    return Plan(ctx.trace() + bodies + (Produces(vars_),))
+    bodies = []
+    for arg, var in zip(args, vars_, strict=True):
+        idxs = tuple(Field(gensym("i")) for _ in range(len(arg.shape)))
+        bodies.append(Query(Table(var, idxs), Table(arg.data, idxs)))
+    return Plan(ctx.trace() + tuple(bodies) + (Produces(vars_),))
 
 
 def _csr(matrix: np.ndarray) -> FiberTensor:

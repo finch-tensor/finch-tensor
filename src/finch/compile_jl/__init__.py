@@ -1,4 +1,8 @@
 from .compiler import FinchJLCompiler
-from .types import JuliaElementFType
+from .runtime import DefaultFinchJLRuntime, FinchJLRuntime
 
-__all__ = ["FinchJLCompiler", "JuliaElementFType"]
+__all__ = [
+    "DefaultFinchJLRuntime",
+    "FinchJLCompiler",
+    "FinchJLRuntime",
+]
