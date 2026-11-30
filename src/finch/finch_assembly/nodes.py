@@ -404,7 +404,7 @@ class ForLoop(AssemblyTree, AssemblyStatement):
 @dataclass(eq=True, frozen=True)
 class ParallelForLoop(AssemblyTree, AssemblyStatement):
     """
-    Represents a par for loop that iterates over a range of values concurrently.
+    Represents a parallel for loop that iterates over a range of values concurrently.
 
     Attributes:
         var: The loop variable.

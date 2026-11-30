@@ -1650,6 +1650,45 @@ class MLIRContext(Context):
                 )
                 return None
 
+            case asm.ParallelForLoop(asm.Variable(var_n, var_t), start, end, body):
+                lo, hi = self(start), self(end)
+                for bound_t, name in (
+                    (start.result_type, "lo"),
+                    (end.result_type, "hi"),
+                ):
+                    if mlir_type(bound_t) != "index":
+                        cast = self.new_ssa()
+                        old = lo if name == "lo" else hi
+                        self.exec(
+                            f"{feed}{cast} = arith.index_cast {old} "
+                            f": {mlir_type(bound_t)} to index"
+                        )
+                        if name == "lo":
+                            lo = cast
+                        else:
+                            hi = cast
+                step = self.constant(1, "index")
+                iv = self.new_ssa()
+                ctx_2 = self.subblock()
+                if mlir_type(var_t) == "index":
+                    ctx_2.bindings[var_n] = (iv, "index")
+                else:
+                    iv_cast = ctx_2.new_ssa()
+                    ctx_2.exec(
+                        f"{ctx_2.feed}{iv_cast} = arith.index_cast {iv} "
+                        f": index to {mlir_type(var_t)}"
+                    )
+                    ctx_2.bindings[var_n] = (iv_cast, mlir_type(var_t))
+                ctx_2(body)
+                ctx_2.exec(f"{ctx_2.feed}scf.reduce")
+
+                self.exec(
+                    f"{feed}scf.parallel ({iv}) = ({lo}) to ({hi}) step ({step}) {{\n"
+                    f"{ctx_2.emit()}\n"
+                    f"{feed}}}"
+                )
+                return None
+
             case asm.BufferLoop(buffer, asm.Variable(var_n, var_t), body):
                 buf_t = buffer.result_type
                 if not isinstance(buf_t, MLIRBufferFType):

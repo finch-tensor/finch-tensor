@@ -1,13 +1,13 @@
 import os
 import shlex
 
-import numpy as np
 import pytest
+
+import numpy as np
 
 from finch import finch_assembly as asm
 from finch.algebra import ffuncs, ftypes
 from finch.codegen import CCompiler, NumpyBuffer
-
 
 pytestmark = [
     pytest.mark.c_backend,
