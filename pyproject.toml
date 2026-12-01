@@ -71,7 +71,6 @@ platforms = [
     { name = "linux-ppc64", platform = "linux-ppc64le", glibc = "2.34" },
     { name = "macos-arm64", platform = "osx-arm64", macos = "15.0" },
     { name = "win-amd64", platform = "win-64" },
-    "linux-64",
 ]
 preview = ["pixi-build"]
 requires-pixi = ">=0.72.0"
