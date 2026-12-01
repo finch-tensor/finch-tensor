@@ -17,21 +17,7 @@ While sparse arrays can reduce the amount of work required when the problem is s
 
 ## Installation
 
-While finch remains in active development, install it directly from GitHub:
-
-=== "pip"
-
-    ```{ .sh, .copy }
-    pip install git+https://github.com/finch-tensor/finch-tensor.git
-    ```
-
-=== "uv"
-
-    ```{ .sh, .copy }
-    uv add git+https://github.com/finch-tensor/finch-tensor
-    ```
-
-
+See [Installation](../index.md#installation).
 
 ## Sparse Arrays
 

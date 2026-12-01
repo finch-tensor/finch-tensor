@@ -17,12 +17,39 @@ Please follow the [SciML Collaborative Practices](https://docs.sciml.ai/ColPrac/
 and [Github Collaborative Practices](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/getting-started/helping-others-review-your-changes)
 guides to help make your PR easier to review.
 
-In this repo, please use the convention <initials>/<branch-name> for pull request
-branch names, e.g. ms/scheduler-pass. This way in bash when you type your initials
-git checkout ms/ and <tab> you can see all your branches. We will use other names
+In this repo, please use the convention `<initials>/<branch-name>` for pull request
+branch names, e.g. `ms/scheduler-pass`. This way in bash when you type your initials
+`git checkout ms/` and `<tab>` you can see all your branches. We will use other names
 for special purposes.
 
-### Developer Interface
+### Issues
+
+If you find a bug or would like a new feature, you might want to consider filing a new
+issue on [GitHub](https://github.com/finch-tensor/finch-tensor/issues). Before you open
+a new issue, please make sure of the following:
+
+- This should go without saying, but make sure what you are requesting is within the
+  scope of this project.
+- The bug/feature is still present/missing on the `main` branch on GitHub.
+- A similar issue or pull request isn't already open. If one already is, it's better
+  to contribute to the discussion there.
+- The issue includes a description of the bug or feature.
+- The issue has the appropriate label.
+- For bugs, the issue includes an example that reproduces the bug or the error message
+  it produces.
+
+### Pull Requests
+
+When you open a pull request, make sure to label it and link the issue it addresses.
+Every pull request must also include:
+
+- A description of what is being contributed.
+- A declaration of whether the pull request was completely AI generated.
+
+We recommend opening a draft pull request to solicit feedback early, before the work
+is finished. All CI tests must pass before a pull request can be merged.
+
+## Developer Interface
 
 Finch uses [Pixi](https://pixi.prefix.dev) for development.
 

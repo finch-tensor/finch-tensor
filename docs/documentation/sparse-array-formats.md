@@ -29,7 +29,7 @@ row, col, value = unzip(*L)
 As COO must store the row and column values for each non-zero (non-fill) entry, it becomes more memory efficient when the array is less than 1/3 dense. However, this is not where efficiency gains begin, because memory access patterns compared to dense arrays are subpar. Some gains can be achieved by sorting the array, which helps slightly with reads, but does not help with writes to the array.
 
 
-![COO Diagram](./images/coo.svg)
+![COO Diagram](../images/coo.svg)
 
 Note that the actual finch definition of COO is more general, and does not have row and column fields, as finch's COO implementation is not limited to only matrices.
 
@@ -47,7 +47,7 @@ Compressed Sparse Row (CSR) format can often reduce the space required to store 
 
 Below is a visualization of a 4 X 5 sparse matrix in CSR format, with the second row highlighted to show how the pattern in arrays.
 
-![CSR Visualization](./images/csr.svg)
+![CSR Visualization](../images/csr.svg)
 
 CSR can be directly indexed for each row, but cannot be directly indexed for each column. For row r, the lower bound on that row's data is `rl = row_ptr[r]` and the upper bound is `rh = row_ptr[r+1]`. The column indices are stored in `col_indicies[rl..rh]` and the values in that column are `values[rl..rh]`. The first value can be found at (`r`, `col_indicies[rl..rh][0]`, `values[rl..rh][0]`), the second in the row is stored at (`r`, `col_indicies[rl..rh][1]`, `values[rl..rh][1]`). Note that because CSR is a truly sparse array, the concept of a "second" value might not be index 1 in the matrix, so it must be looked up in the `col_indices[rl..rh]` array instead.
 
