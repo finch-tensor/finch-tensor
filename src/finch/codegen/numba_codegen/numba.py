@@ -27,7 +27,7 @@ from finch.algebra import (
     np_dtype,
 )
 from finch.algebra.ftypes import FDType
-from finch.finch_assembly import BufferFType
+from finch.finch_assembly import BufferFType, nodes
 from finch.symbolic import CompilerMode, Context, Namespace, ScopedDict, UnvalidatedForm
 from finch.util.logging import LOG_BACKEND_NUMBA
 
@@ -1010,8 +1010,17 @@ class NumbaContext(Context):
                 ctx_2(body)
                 body_code = ctx_2.emit()
                 feed = self.feed
+                decorator = "@njit"
+                pending = [body]
+                while pending:
+                    match pending.pop():
+                        case asm.ParallelForLoop():
+                            decorator = "@njit(parallel=True)"
+                            break
+                        case nodes.AssemblyTree() as node:
+                            pending.extend(node.children)
                 self.exec(
-                    f"{feed}@njit(parallel=True)\n"
+                    f"{feed}{decorator}\n"
                     f"{feed}def {func_name}({', '.join(arg_decls)}) -> "
                     f"{self.full_name(numba_type(return_t))}:\n"
                     f"{body_code}\n"

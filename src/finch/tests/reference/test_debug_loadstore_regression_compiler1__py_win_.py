@@ -4,7 +4,7 @@ import numpy
 from numpy import int64, float64
 
 
-@njit(parallel=True)
+@njit
 def finch_access(a: builtins.list, idx: int64) -> int64:
     a_ = a
     a__arr = a_[0]
@@ -16,7 +16,7 @@ def finch_access(a: builtins.list, idx: int64) -> int64:
     val2: int64 = a__arr[idx]
     return val
 
-@njit(parallel=True)
+@njit
 def finch_change(a: builtins.list, idx: int64, val: int64) -> int64:
     a_ = a
     a__arr_2 = a_[0]
