@@ -27,7 +27,7 @@ from finch.algebra import (
     np_dtype,
 )
 from finch.algebra.ftypes import FDType
-from finch.finch_assembly import BufferFType
+from finch.finch_assembly import BufferFType, nodes
 from finch.symbolic import CompilerMode, Context, Namespace, ScopedDict, UnvalidatedForm
 from finch.util.logging import LOG_BACKEND_NUMBA
 
@@ -692,7 +692,7 @@ class NumbaContext(Context):
 
         self.imports = [
             "import _operator, builtins",
-            "from numba import njit",
+            "from numba import njit, prange",
             "import numpy",
             "from numpy import int64, float64",
             "\n",
@@ -944,6 +944,16 @@ class NumbaContext(Context):
                 body_code = ctx_2.emit()
                 self.exec(f"{feed}for {var_2} in range({start}, {end}):\n{body_code}")
                 return None
+            case asm.ParallelForLoop(asm.Variable(_, _) as var, start, end, body):
+                var_2 = self(var)
+                start = self(start)
+                end = self(end)
+                ctx_2 = self.subblock()
+                ctx_2(body)
+                ctx_2.types[var.name] = var.result_type
+                body_code = ctx_2.emit()
+                self.exec(f"{feed}for {var_2} in prange({start}, {end}):\n{body_code}")
+                return None
             case asm.BufferLoop(buf, var, body):
                 raise NotImplementedError
             case asm.WhileLoop(cond, body):
@@ -1000,8 +1010,17 @@ class NumbaContext(Context):
                 ctx_2(body)
                 body_code = ctx_2.emit()
                 feed = self.feed
+                decorator = "@njit"
+                pending = [body]
+                while pending:
+                    match pending.pop():
+                        case asm.ParallelForLoop():
+                            decorator = "@njit(parallel=True)"
+                            break
+                        case nodes.AssemblyTree() as node:
+                            pending.extend(node.children)
                 self.exec(
-                    f"{feed}@njit\n"
+                    f"{feed}{decorator}\n"
                     f"{feed}def {func_name}({', '.join(arg_decls)}) -> "
                     f"{self.full_name(numba_type(return_t))}:\n"
                     f"{body_code}\n"
