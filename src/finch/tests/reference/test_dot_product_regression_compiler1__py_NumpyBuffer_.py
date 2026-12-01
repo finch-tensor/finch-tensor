@@ -4,7 +4,7 @@ import numpy
 from numpy import int64, float64
 
 
-@njit
+@njit(parallel=True)
 def dot_product(a: builtins.list, b: builtins.list) -> float64:
     c: float64 = 0.0
     a_ = a

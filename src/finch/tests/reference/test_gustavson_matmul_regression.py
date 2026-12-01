@@ -4,7 +4,7 @@ import numpy
 from numpy import int64, float64
 
 
-@njit
+@njit(parallel=True)
 def main(_a_0: builtins.tuple, _b_4: builtins.tuple, _w_8: Numba_BufferizedNDArray, _c_11: builtins.tuple) -> builtins.tuple:
     __a_1: builtins.tuple = _a_0
     __a_1_lvl_lvl_lvl_val_slot = __a_1[0].lvl.lvl.val
