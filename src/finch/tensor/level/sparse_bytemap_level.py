@@ -651,6 +651,31 @@ class SparseByteMapLevelFType(SingleDimensionLevelFType, MutableStructFType):
 
 
 def sparse_bytemap(lvl_t, dimension_type=None):
+    """Create a level that marks its stored slices in a table with one entry per index.
+
+    Alongside the table, the level keeps a list of the stored indices, so it can
+    both look up an index directly and visit only the stored slices.
+
+    Args:
+        lvl_t: The format of the level below this one.
+        dimension_type: The index type. Defaults to `finch.intp`.
+
+    Returns:
+        A `SparseByteMapLevelFType`.
+
+    Examples:
+        Build a format whose rows are byte maps and an empty 4 x 3 tensor in it:
+
+        >>> import finch
+        >>> fmt = finch.fiber_tensor(
+        ...     finch.dense(finch.sparse_bytemap(finch.element(0.0), finch.intp))
+        ... )
+        >>> fmt.ndim
+        2
+        >>> A = fmt.construct((4, 3))
+        >>> tuple(int(n) for n in A.shape)
+        (4, 3)
+    """
     return SparseByteMapLevelFType(lvl_t, dimension_type or ftypes.intp)
 
 
