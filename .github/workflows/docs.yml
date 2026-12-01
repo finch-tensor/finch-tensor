@@ -3,10 +3,18 @@ on:
   pull_request:
     branches:
       - main
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - closed
 concurrency:
   # Cancel superseded runs on PR branches; pushes to main get a unique group
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
+permissions:
+  contents: write
+  pull-requests: write
 jobs:
   docs:
     runs-on: ubuntu-latest
@@ -15,14 +23,26 @@ jobs:
         with:
           fetch-depth: 0
       - uses: prefix-dev/setup-pixi@v0.11.3
+        if: github.event.action != 'closed'
         with:
           pixi-version: v0.84.2
           environments: >-
             docs
       - name: Build Docs
+        if: github.event.action != 'closed'
         run: |
           pixi run build-docs
       - uses: actions/upload-artifact@v7
+        if: github.event.action != 'closed'
         with:
           name: docs
           path: site/
+      # Publish the build to pr-preview/pr-<number>/ on gh-pages, comment the link on
+      # the pull request, and remove the preview when the pull request closes. Pull
+      # requests from forks only get a read-only token, so they keep the artifact only.
+      - uses: rossjrw/pr-preview-action@v1
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        with:
+          source-dir: site/
+          preview-branch: gh-pages
+          umbrella-dir: pr-preview
