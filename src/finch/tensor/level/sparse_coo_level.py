@@ -194,6 +194,36 @@ class SparseCOOLevelFType(ImmutableStructFType, MultiDimensionLevelFType):
 
 
 def sparse_coo(lvl_t, coo_ndim: int, dimension_type=None):
+    """Create a level that stores the coordinates of several dimensions at once.
+
+    One COO level covers `coo_ndim` dimensions and keeps the coordinates of each
+    stored entry, so `sparse_coo(element(0.0), 2)` stores a whole matrix in one
+    level. Computing with COO tensors is not yet implemented.
+
+    Args:
+        lvl_t: The format of the level below this one.
+        coo_ndim: The number of dimensions the level covers. Must be at least 1.
+        dimension_type: The index type. Defaults to `finch.intp`.
+
+    Returns:
+        A `SparseCOOLevelFType`.
+
+    Raises:
+        ValueError: If `coo_ndim` is less than 1.
+
+    Examples:
+        Build a COO matrix format and an empty 4 x 3 tensor in it:
+
+        >>> import finch
+        >>> fmt = finch.fiber_tensor(
+        ...     finch.sparse_coo(finch.element(0.0), 2, finch.intp)
+        ... )
+        >>> fmt.ndim
+        2
+        >>> A = fmt.construct((4, 3))
+        >>> tuple(int(n) for n in A.shape)
+        (4, 3)
+    """
     if coo_ndim < 1:
         raise ValueError("SparseCOOLevelFType requires at least one COO dimension")
     dimension_type = ftype(dimension_type or ftypes.intp)
