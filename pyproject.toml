@@ -139,7 +139,6 @@ default-environment = "test"
 
 [tool.pixi.feature.test.tasks.test-c]
 cmd = "pytest -m c_backend -n {{ njobs }}"
-env = { OMP_NUM_THREADS = "4" }
 args = [
     { arg = "njobs", default = "0" },
 ]
