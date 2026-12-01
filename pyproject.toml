@@ -140,16 +140,11 @@ default-environment = "test"
 
 [tool.pixi.feature.test.tasks.test-c]
 cmd = "pytest -m c_backend -n {{ njobs }}"
+env = { OMP_NUM_THREADS = "4" }
 args = [
     { arg = "njobs", default = "0" },
 ]
 depends-on = [{task = "compile", environment = "test-c"}]
-default-environment = "test-c"
-
-[tool.pixi.feature.test.tasks.test-parallel-c]
-cmd = "pytest -m parallel_c -n 0"
-env = { FINCH_TEST_CFLAGS = "-fopenmp", OMP_NUM_THREADS = "4" }
-depends-on = [{ task = "compile", environment = "test-c" }]
 default-environment = "test-c"
 
 [tool.pixi.feature.test.tasks.test-mlir]
@@ -322,7 +317,6 @@ markers = [
     "c_backend: tests that exercise the C backend (require a native C compiler)",
     "mlir_backend: tests that exercise the MLIR backend (require MLIR Python bindings)",
     "slow: tests that are slow (not recommended for CI)",
-    "parallel_c: tests that exercise C backend with OpenMP for parallel C code generation",
 ]
 testpaths = ["src"]
 # The tests of the fitting scripts import them as scripts.fitting.

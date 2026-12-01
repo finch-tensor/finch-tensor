@@ -238,7 +238,9 @@ class MLIRForm(Form):
                     cls.validate_stmt(func_name, body, defined, depth)
             case asm.Assign(asm.Variable(name, _), _):
                 defined.setdefault(name, depth)
-            case asm.ForLoop(asm.Variable(name, _), _, _, body):
+            case asm.ForLoop(asm.Variable(name, _), _, _, body) | asm.ParallelForLoop(
+                asm.Variable(name, _), _, _, body
+            ):
                 inner = dict(defined)
                 inner[name] = depth + 1
                 cls.validate_stmt(func_name, body, inner, depth + 1)
