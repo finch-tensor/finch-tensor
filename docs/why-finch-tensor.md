@@ -1,8 +1,15 @@
 # Why `finch-tensor`?
 
-Libraries such as [`scipy.sparse`](https://docs.scipy.org/doc/scipy/reference/sparse.html) and [`pydata/sparse`](https://sparse.pydata.org/) implement each operation separately for a fixed set of storage formats. Supporting a new operation or format therefore means writing new kernels, and neither library supports binary operations on tensors of different formats.
+`finch-tensor` replaces hand-written sparse kernels with a compiler. It traces a program written against the [Array API standard](https://data-apis.org/array-api/latest/), chooses a loop order and intermediate formats, and generates code specialized to how every input is stored.
 
-`finch-tensor` replaces those kernels with a compiler. It traces a program written against the [Array API standard](https://data-apis.org/array-api/latest/), chooses a loop order and intermediate formats, and generates code specialized to how every input is stored.
+## Sparse tensors in Python
+
+A sparse tensor is an array of any number of dimensions that stores only the entries that differ from a fill value, usually zero. Python libraries support sparse tensors unevenly:
+
+- [`scipy.sparse`](https://docs.scipy.org/doc/scipy/reference/sparse.html) provides seven formats (CSR, CSC, COO, BSR, DIA, DOK, and LIL) for one- and two-dimensional arrays. Since SciPy 1.15, its COO format also holds arrays with more than two dimensions, while the other six formats remain limited to two.
+- [`pydata/sparse`](https://sparse.pydata.org/) supports arrays of any number of dimensions in its COO, GCXS, and DOK formats.
+
+Both libraries implement each operation separately for a fixed set of storage formats. Supporting a new operation or format therefore means writing new kernels, and neither library supports binary operations on tensors of different formats.
 
 ## Formats built from levels
 
@@ -62,7 +69,7 @@ A scheduler decides the loop order and the format of each intermediate result, a
 | Feature / Tool                      | [`finch-tensor`](https://github.com/finch-tensor/finch-tensor) | [`scipy.sparse`](https://docs.scipy.org/doc/scipy/reference/sparse.html) | [`pydata/sparse`](https://sparse.pydata.org/) |
 | :---                                | ---:      | ---:         | ---:          |
 | Sparse Array Operations and Formats | &check;   | &check;      | &check;       |
-| Tensor Support                      | &check;   | &cross;      | &cross;       |
+| Tensor Support                      | &check;   | COO only     | &check;       |
 | Optimizing Compiler / Scheduler     | &check;   | &cross;      | &cross;       |
 | Custom Sparse Array Formats         | &check;   | &cross;      | &cross;       |
 | Binary operations supported on tensors of different formats | &check;   | &cross;      | &cross;       |
