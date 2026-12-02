@@ -21,7 +21,7 @@ hashed = finch.fiber_tensor(finch.dense(finch.sparse_hash(finch.element(0.0), fi
 `finch-tensor` also supports structure beyond sparsity, through tensors such as `EyeTensor`, `UpperTriangleTensor`, `LowerTriangleTensor`, `FillTensor`, and `RepeatTensor`.
 
 <figure markdown="span">
-  ![Eight kinds of array structure: repeated values, sparse, banded, circular shift, triangular, symmetric, range query, and blocked](images/structures-examples.png)
+  ![Eight kinds of array structure: repeated values, sparse, banded, circular shift, triangular, symmetric, range query, and blocked](images/structures-examples.png){ width="480" }
 </figure>
 
 ## Fused programs
