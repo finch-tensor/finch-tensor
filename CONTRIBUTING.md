@@ -47,7 +47,7 @@ Every pull request must also include:
 - A declaration of whether the pull request was completely AI generated.
 
 We recommend opening a draft pull request to solicit feedback early, before the work
-is finished. All CI tests must pass before a pull request can be merged.
+is finished. We merge a pull request only after all CI tests pass.
 
 ## Developer Interface
 

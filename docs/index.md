@@ -8,7 +8,7 @@
 
 Rather than providing a fixed kernel for each operation and format, `finch-tensor` generates kernels specialized to how every input is stored. These kernels fuse operations and iterate only over stored entries.
 
-Each stage is extensible. Formats are assembled from storage levels, schedulers can be swapped to change how programs are optimized, and the same program can be compiled for [Numba](https://numba.pydata.org/), [MLIR](https://mlir.llvm.org/), C, or [Julia](https://julialang.org/).
+Each stage is extensible: a format is a stack of storage levels, users can swap schedulers to change how `finch-tensor` optimizes programs, and `finch-tensor` can compile the same program for [Numba](https://numba.pydata.org/), [MLIR](https://mlir.llvm.org/), C, or [Julia](https://julialang.org/).
 
 ## Installation
 
@@ -38,7 +38,7 @@ Install `finch-tensor` from PyPI, directly from GitHub, or from a local clone of
     pip install -e .
     ```
 
-    For a full development setup with Pixi, see the [Contributing Guide](contributing/index.md).
+    For a full development setup with [Pixi](https://pixi.sh/), see the [Contributing Guide](contributing/index.md).
 
 ## Example
 

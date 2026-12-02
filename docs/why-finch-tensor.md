@@ -1,8 +1,8 @@
 # Why `finch-tensor`?
 
-Most sparse array libraries implement each operation separately for each storage format. Every new operation or format then needs new hand-written kernels, and operations that combine tensors of different formats are often missing or fall back to dense arrays.
+Libraries such as [`scipy.sparse`](https://docs.scipy.org/doc/scipy/reference/sparse.html) and [`pydata/sparse`](https://sparse.pydata.org/) implement each operation separately for a fixed set of storage formats. Supporting a new operation or format therefore means writing new kernels, and neither library supports binary operations on tensors of different formats.
 
-`finch-tensor` replaces those kernels with a compiler. It traces a program written against the [Array API standard](https://data-apis.org/array-api/latest/), chooses a loop order and intermediate formats, and generates code specialized to how every input is stored. The sections below show what that buys.
+`finch-tensor` replaces those kernels with a compiler. It traces a program written against the [Array API standard](https://data-apis.org/array-api/latest/), chooses a loop order and intermediate formats, and generates code specialized to how every input is stored.
 
 ## Formats built from levels
 
@@ -26,7 +26,7 @@ hashed = finch.fiber_tensor(finch.dense(finch.sparse_hash(finch.element(0.0), fi
 
 ## Fused programs
 
-`finch-tensor` defers array operations and compiles them together. A function marked with `finch.fused` runs as one program, so the scheduler can fuse several operations and skip the zeros of every sparse input.
+`finch-tensor` defers array operations and compiles them together. A function marked with `finch.fused` runs as one program, so the scheduler can fuse every operation in the function and skip the fill values of every sparse input.
 
 ```pycon
 >>> import scipy.sparse as sps
