@@ -8,8 +8,9 @@ site_dir = "site"
 repo_url = "https://github.com/finch-tensor/finch-tensor"
 edit_uri = "blob/main/docs/"
 nav = [
-  { "Getting Started" = "index.md" },
-  { "Documentation" = "documentation/index.md" },
+  { "Home" = "index.md" },
+  { "Why finch-tensor" = "why-finch-tensor.md" },
+  { "User Documentation" = "documentation/index.md" },
   { "Contributing" = "contributing/index.md" },
 ]
 
@@ -42,6 +43,9 @@ default_handler = "python"
 enable_inventory = true
 
 [project.markdown_extensions]
+attr_list = {}
+md_in_html = {}
+pymdownx.emoji = { emoji_index = "zensical.extensions.emoji.twemoji", emoji_generator = "zensical.extensions.emoji.to_svg" }
 admonition = {}
 pymdownx.superfences = {}
 pymdownx.tabbed.alternate_style = true
@@ -57,6 +61,7 @@ inventories = [
 
 [project.plugins.mkdocs-autoapi]
 autoapi_dir = "src"
+autoapi_add_nav_entry = "finch-tensor API"
 autoapi_ignore = [
     "finch/tests/**/*",
 ]
