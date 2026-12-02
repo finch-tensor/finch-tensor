@@ -198,7 +198,7 @@ def sparse_coo(lvl_t, coo_ndim: int, dimension_type=None):
 
     One COO level covers `coo_ndim` dimensions and keeps the coordinates of each
     stored entry, so `sparse_coo(element(0.0), 2)` stores a whole matrix in one
-    level. Computing with COO tensors is not yet implemented.
+    level. `finch-tensor` cannot yet compute with COO tensors.
 
     Args:
         lvl_t: The format of the level below this one.
