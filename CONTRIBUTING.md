@@ -49,6 +49,66 @@ Every pull request must also include:
 We recommend opening a draft pull request to solicit feedback early, before the work
 is finished. We merge a pull request only after all CI tests pass.
 
+Keep each pull request focused and easy to review:
+
+- Submit every code change through a pull request. Do not push directly to `main`.
+- Make one change per pull request, such as a single bug fix or a single feature.
+- Match the code style of the file you edit.
+- Add tests for new or fixed behavior, and update the documentation when you change
+  the public API.
+- Do not mix moving code with changing it, or large style changes with functional
+  changes. A pure move then needs no review for correctness.
+- Mark a known failing test with `pytest.mark.xfail` instead of commenting it out.
+- State in the description if the pull request contains a breaking change.
+- Do not squash commits while a review is in progress.
+- Help reviewers by commenting on your own pull request to explain non-obvious changes.
+
+### Reviewing and Merging
+
+- Every pull request needs one approval from someone other than its author.
+- A maintainer with merge rights approves, and usually merges, pull requests from
+  contributors without merge rights.
+- A maintainer with merge rights merges their own pull request after another person
+  approves it. Nobody else merges it.
+- Phrase review comments as questions, for example "Why did you change this to X?
+  Doesn't that prevent Y?"
+- Use GitHub's suggested changes for small fixes.
+- Stay engaged as a reviewer until the pull request is merged.
+
+### Releases
+
+`finch-tensor` follows [semantic versioning](https://semver.org/). Before version 1.0, a
+breaking change increments the minor version (for example 0.7.0 to 0.8.0), and any other
+change increments the patch version (for example 0.7.0 to 0.7.1). Adding a deprecation
+is not breaking, but removing a deprecated function is.
+
+We release soon after a bug fix is merged and time breaking releases with care, because
+every breaking release costs downstream users work. The following changes are not
+breaking:
+
+- Fixing behavior that contradicts the documentation or is clearly wrong.
+- Changing anything outside the public API, which consists of the names in `__all__` of
+  the top-level `__init__.py`.
+- Changing the text of an error message, or raising a non-error result where an
+  undocumented exception was raised before.
+- Changing the exact floating-point results of a computation.
+- Adding new public names.
+- Changing how objects print.
+
+If a release breaks the public API by accident, revert the breaking change, release a
+patch version, and then either reintroduce the change in a non-breaking form or release
+it as a breaking version.
+
+### Becoming a Collaborator
+
+We grant merge rights to contributors who have opened several pull requests, reviewed
+several pull requests constructively, and taken part in issue discussions. If you meet
+these criteria, ask a maintainer to add you.
+
+The pull request, review, release, and collaborator practices in this section are
+adapted from [ColPrac: Contributor's Guide on Collaborative Practices for Community
+Packages](https://docs.sciml.ai/ColPrac/stable/) by [SciML](https://sciml.ai/).
+
 ## Developer Interface
 
 Finch uses [Pixi](https://pixi.prefix.dev) for development.
