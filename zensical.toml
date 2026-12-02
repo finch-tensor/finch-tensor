@@ -1,5 +1,5 @@
 [project]
-site_name = "Finch Tensor"
+site_name = "finch-tensor"
 site_url = "https://finch-tensor.org/finch-tensor/"
 site_description = "Sparse tensor programming in pure-Python."
 copyright = "&copy; 2026 Finch contributors"
@@ -8,9 +8,32 @@ site_dir = "site"
 repo_url = "https://github.com/finch-tensor/finch-tensor"
 edit_uri = "blob/main/docs/"
 nav = [
-  { "Introduction" = "index.md" },
-  { "Issue Tracker" = "https://github.com/finch-tensor/finch-tensor/issues" },
+  { "Home" = "index.md" },
+  { "Why finch-tensor" = "why-finch-tensor.md" },
+  { "User Documentation" = "documentation/index.md" },
+  { "Contributing" = "contributing/index.md" },
 ]
+
+[project.theme]
+logo = "images/logo.png"
+favicon = "images/favicon.ico"
+features = [
+  "navigation.indexes",
+  "navigation.footer",
+  "navigation.top",
+  "toc.integrate",
+  "content.code.copy",
+]
+
+[[project.theme.palette]]
+scheme = "slate"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to light mode"
+
+[[project.theme.palette]]
+scheme = "default"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to dark mode"
 
 [project.theme.icon]
 repo = "fontawesome/brands/github"
@@ -18,6 +41,15 @@ repo = "fontawesome/brands/github"
 [project.plugins.mkdocstrings]
 default_handler = "python"
 enable_inventory = true
+
+[project.markdown_extensions]
+attr_list = {}
+md_in_html = {}
+pymdownx.emoji = { emoji_index = "zensical.extensions.emoji.twemoji", emoji_generator = "zensical.extensions.emoji.to_svg" }
+admonition = {}
+pymdownx.superfences = {}
+pymdownx.tabbed.alternate_style = true
+pymdownx.snippets = { base_path = ["."], check_paths = true }
 
 [project.plugins.mkdocstrings.handlers.python]
 paths = ["src"]
@@ -29,6 +61,7 @@ inventories = [
 
 [project.plugins.mkdocs-autoapi]
 autoapi_dir = "src"
+autoapi_add_nav_entry = "finch-tensor API"
 autoapi_ignore = [
     "finch/tests/**/*",
 ]
