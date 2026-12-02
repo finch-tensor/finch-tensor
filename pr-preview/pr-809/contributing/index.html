@@ -419,6 +419,50 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#ai-usage" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        AI Usage
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reviewing-and-merging" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reviewing and Merging
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#releases" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Releases
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#becoming-a-collaborator" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Becoming a Collaborator
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -7114,9 +7158,6 @@ to help us maintain a high-quality, collaborative codebase.</p>
 <p>For those who are new to the process of contributing code, welcome! We value your
 contribution, and are excited to work with you. GitHub's <a href="https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/creating-a-pull-request">pull request guide</a>
 will walk you through how to file a PR.</p>
-<p>Please follow the <a href="https://docs.sciml.ai/ColPrac/stable/">SciML Collaborative Practices</a>
-and <a href="https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/getting-started/helping-others-review-your-changes">Github Collaborative Practices</a>
-guides to help make your PR easier to review.</p>
 <p>In this repo, please use the convention <code>&lt;initials&gt;/&lt;branch-name&gt;</code> for pull request
 branch names, e.g. <code>ms/scheduler-pass</code>. This way in bash when you type your initials
 <code>git checkout ms/</code> and <code>&lt;tab&gt;</code> you can see all your branches. We will use other names
@@ -7141,10 +7182,72 @@ a new issue, please make sure of the following:</p>
 Every pull request must also include:</p>
 <ul>
 <li>A description of what is being contributed.</li>
-<li>A declaration of whether the pull request was completely AI generated.</li>
+<li>A declaration of whether LLMs were used to generate the code, and to what extent
+  (see <a href="#ai-usage">AI Usage</a>).</li>
 </ul>
 <p>We recommend opening a draft pull request to solicit feedback early, before the work
 is finished. We merge a pull request only after all CI tests pass.</p>
+<p>Keep each pull request focused and easy to review:</p>
+<ul>
+<li>Submit every code change through a pull request. Do not push directly to <code>main</code>.</li>
+<li>Make one change per pull request, such as a single bug fix or a single feature.</li>
+<li>Match the code style of the file you edit.</li>
+<li>Add tests for new or fixed behavior, and update the documentation when you change
+  the public API.</li>
+<li>Do not mix moving code with changing it, or large style changes with functional
+  changes. A pure move then needs no review for correctness.</li>
+<li>Mark a known failing test with <code>pytest.mark.xfail</code> instead of commenting it out.</li>
+<li>State in the description if the pull request contains a breaking change.</li>
+<li>Do not squash commits while a review is in progress.</li>
+<li>Help reviewers by commenting on your own pull request to explain non-obvious changes.</li>
+</ul>
+<h3 id="ai-usage">AI Usage</h3>
+<p>We welcome the use of AI and LLM-assisted coding. We ask that you declare in your pull
+request whether you used LLMs to generate the code, and to what extent, for example the
+whole change, individual functions, or only the tests. For large pull requests with
+extensive LLM-assisted code, we ask that you stack pull requests: split the work into a
+sequence of smaller pull requests, each based on the branch of the previous one, so that
+maintainers can review one part at a time.</p>
+<h3 id="reviewing-and-merging">Reviewing and Merging</h3>
+<ul>
+<li>Every pull request needs one approval from someone other than its author.</li>
+<li>A maintainer with merge rights approves, and usually merges, pull requests from
+  contributors without merge rights.</li>
+<li>A maintainer with merge rights merges their own pull request after another person
+  approves it. Nobody else merges it.</li>
+<li>Phrase review comments as questions, for example "Why did you change this to X?
+  Doesn't that prevent Y?"</li>
+<li>Use GitHub's suggested changes for small fixes.</li>
+<li>Stay engaged as a reviewer until the pull request is merged.</li>
+</ul>
+<h3 id="releases">Releases</h3>
+<p><code>finch-tensor</code> follows <a href="https://semver.org/">semantic versioning</a>. Before version 1.0, a
+breaking change increments the minor version (for example 0.7.0 to 0.8.0), and any other
+change increments the patch version (for example 0.7.0 to 0.7.1). Adding a deprecation
+is not breaking, but removing a deprecated function is.</p>
+<p>We release soon after a bug fix is merged and time breaking releases with care, because
+every breaking release costs downstream users work. The following changes are not
+breaking:</p>
+<ul>
+<li>Fixing behavior that contradicts the documentation or is clearly wrong.</li>
+<li>Changing anything outside the public API, which consists of the names in <code>__all__</code> of
+  the top-level <code>__init__.py</code>.</li>
+<li>Changing the text of an error message, or raising a non-error result where an
+  undocumented exception was raised before.</li>
+<li>Changing the exact floating-point results of a computation.</li>
+<li>Adding new public names.</li>
+<li>Changing how objects print.</li>
+</ul>
+<p>If a release breaks the public API by accident, revert the breaking change, release a
+patch version, and then either reintroduce the change in a non-breaking form or release
+it as a breaking version.</p>
+<h3 id="becoming-a-collaborator">Becoming a Collaborator</h3>
+<p>We grant merge rights to contributors who have opened several pull requests, reviewed
+several pull requests constructively, and taken part in issue discussions. If you meet
+these criteria, ask a maintainer to add you.</p>
+<p>The pull request, review, release, and collaborator practices in this section are
+adapted from <a href="https://docs.sciml.ai/ColPrac/stable/">ColPrac: Contributor's Guide on Collaborative Practices for Community
+Packages</a> by <a href="https://sciml.ai/">SciML</a>.</p>
 <h2 id="developer-interface">Developer Interface</h2>
 <p>Finch uses <a href="https://pixi.prefix.dev">Pixi</a> for development.</p>
 <p>See below for how to perform development tasks via <code>pixi run</code>, which will install Finch and its development dependencies as needed.</p>
