@@ -74,6 +74,16 @@ In the CSR format above, the outer `dense` level stores every row, each row is a
 
 Levels are ordered from the first index to the last. `dense(sparse_list(...))` is therefore CSR in `finch-tensor`, while the same stack in [Finch.jl](https://github.com/finch-tensor/Finch.jl) is CSC, because Finch.jl orders levels from the last index to the first.
 
+<figure markdown="span">
+  ![A matrix stored as a dense level over a sparse level over an element level, with fibers and positions labelled](../images/levels-fibers-matrix.png)
+  <figcaption>A matrix stored as a dense level over a sparse level over an element level. Each fiber is one slice of a level, and positions link a stored slice to its fiber in the level below. This diagram follows Finch.jl's order, so the outer level indexes columns (<code>j</code>); the same stack in <code>finch-tensor</code> indexes rows first. Diagram from <a href="https://github.com/finch-tensor/Finch.jl">Finch.jl</a> (MIT License).</figcaption>
+</figure>
+
+<figure markdown="span">
+  ![A three-dimensional tensor stored as two sparse levels over a dense level and an element level](../images/levels-fibers-tensor.png)
+  <figcaption>A three-dimensional tensor stored as two sparse levels over a dense level and an element level. Diagram from <a href="https://github.com/finch-tensor/Finch.jl">Finch.jl</a> (MIT License).</figcaption>
+</figure>
+
 ## Examples of Popular Formats
 
 Each format below is passed to `finch.fiber_tensor`. The `finch.` prefix is omitted, and `intp` is the index type.
