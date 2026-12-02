@@ -22,7 +22,7 @@ array([[0., 0., 0.],
        [0., 0., 0.]])
 ```
 
-To load existing data, pass a SciPy CSR matrix to `finch.asarray`. The result uses the same CSR format as above.
+To load existing data, pass a [SciPy CSR matrix](https://docs.scipy.org/doc/scipy/reference/generated/scipy.sparse.csr_array.html) to `finch.asarray`. The result has the same level structure as the `csr` format in the first example.
 
 ```pycon
 >>> import scipy.sparse as sps
@@ -51,32 +51,32 @@ Format constructors describe how a tensor is stored. Each one returns a format, 
 | [`finch.sparse_list`](#finch.sparse_list) | A level that stores a sorted list of non-fill indices |
 | [`finch.sparse_hash`](#finch.sparse_hash) | A level that stores non-fill indices in a hash table |
 | [`finch.sparse_bytemap`](#finch.sparse_bytemap) | A level that marks stored indices in a table with one entry per index |
-| [`finch.sparse_coo`](#finch.sparse_coo) | A level that stores the coordinates of several dimensions at once |
+| [`finch.sparse_coo`](#finch.sparse_coo) | A level that stores the coordinates of `coo_ndim` dimensions at once |
 
 Each level entry under [Level Types](#level-types) shows the constructor's signature, arguments, an example, and its source code.
 
 ### Creating tensors from a format
 
 - `fmt.construct(shape, fill_value=None)` creates an empty tensor in the format `fmt`.
-- `finch.asarray(obj)` converts existing data. A NumPy array becomes a dense array, a SciPy `csr_array` becomes the CSR format `dense(sparse_list(element))`, and a SciPy COO array becomes a `sparse_coo` format.
+- `finch.asarray(obj)` converts existing data. A [NumPy](https://numpy.org/) array becomes a dense array, a SciPy `csr_array` becomes the CSR format `dense(sparse_list(element))`, and a SciPy COO array becomes a `sparse_coo` format.
 
-Passing a sparse format to `finch.asarray(obj, format=fmt)` is not yet implemented.
+`finch.asarray` does not yet accept a sparse format through `format=fmt`.
 
 ### Other creation functions
 
-`finch-tensor` also provides the Array API creation functions `zeros`, `ones`, `full`, `empty`, their `_like` variants, `eye`, `arange`, `linspace`, and `meshgrid`, which return dense arrays. `from_binsparse` reads tensors stored in the binsparse format. For structured tensors, `finch-tensor` exports `EyeTensor`, `UpperTriangleTensor`, `LowerTriangleTensor`, `FillTensor`, `RepeatTensor`, and `IndexTensor`.
+`finch-tensor` also provides the [Array API creation functions](https://data-apis.org/array-api/latest/API_specification/creation_functions.html) `zeros`, `ones`, `full`, `empty`, their `_like` variants, `eye`, `arange`, `linspace`, and `meshgrid`, which return dense arrays. `from_binsparse` reads tensors stored in the [binsparse](https://github.com/GraphBLAS/binsparse-specification) format. For structured tensors, `finch-tensor` exports `EyeTensor`, `UpperTriangleTensor`, `LowerTriangleTensor`, `FillTensor`, `RepeatTensor`, and `IndexTensor`.
 
 ## Levels
 
 Each level stores one dimension of the tensor, and levels nest to form a tree. The outermost level stores the first index. Every slice it holds is stored by the next level, and the innermost `element` level holds the values themselves. All slices at one level share that level's format.
 
-In the CSR format above, the outer `dense` level stores every row, each row is a `sparse_list` that keeps only its nonzero columns, and the `element` level stores the values with a fill value of `0.0`. The [CSR diagram](#compressed-sparse-row-csr) below shows this layout for a 4 × 5 matrix.
+In the `csr` format from [Constructing Tensors](#constructing-tensors), the outer `dense` level stores every row, each row is a `sparse_list` that keeps only its nonzero columns, and the `element` level stores the values with a fill value of `0.0`. The [CSR diagram](#compressed-sparse-row-csr) below shows this layout for a 4 × 5 matrix.
 
 Levels are ordered from the first index to the last. `dense(sparse_list(...))` is therefore CSR in `finch-tensor`, while the same stack in [Finch.jl](https://github.com/finch-tensor/Finch.jl) is CSC, because Finch.jl orders levels from the last index to the first.
 
 <figure markdown="span">
   ![A matrix stored as a dense level over a sparse level over an element level, with fibers and positions labelled](../images/levels-fibers-matrix.png)
-  <figcaption>A matrix stored as a dense level over a sparse level over an element level. Each fiber is one slice of a level, and positions link a stored slice to its fiber in the level below. This diagram follows Finch.jl's order, so the outer level indexes columns (<code>j</code>); the same stack in <code>finch-tensor</code> indexes rows first. Diagram from <a href="https://github.com/finch-tensor/Finch.jl">Finch.jl</a> (MIT License).</figcaption>
+  <figcaption>A matrix stored as a dense level over a sparse level over an element level. Each fiber is one slice of a level, and positions link a stored slice to its fiber in the level below. This diagram follows Finch.jl's order, so the outer level indexes columns (<code>j</code>). The same stack in <code>finch-tensor</code> indexes rows first. Diagram from <a href="https://github.com/finch-tensor/Finch.jl">Finch.jl</a> (MIT License).</figcaption>
 </figure>
 
 <figure markdown="span">
@@ -86,7 +86,7 @@ Levels are ordered from the first index to the last. `dense(sparse_list(...))` i
 
 ## Examples of Popular Formats
 
-Each format below is passed to `finch.fiber_tensor`. The `finch.` prefix is omitted, and `intp` is the index type.
+Each level stack in the table is passed to `finch.fiber_tensor`. The `finch.` prefix is omitted, and `intp` is the index type.
 
 | Format | Levels |
 | :--- | :--- |
@@ -99,7 +99,7 @@ Each format below is passed to `finch.fiber_tensor`. The `finch.` prefix is omit
 | Rows stored as byte maps | `dense(sparse_bytemap(element(0.0), intp))` |
 | COO matrix | `sparse_coo(element(0.0), 2, intp)` |
 
-COO tensors can be constructed, but computing with them is not yet implemented.
+`finch-tensor` can construct COO tensors but cannot yet compute with them.
 
 ## Level Types
 

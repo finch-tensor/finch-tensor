@@ -98,7 +98,7 @@ Finch executes programs first by walking the tree of computations (`lazy`) and t
 
 A Looplet is a data structure that describes iteration and seeking over a level. This is actually sufficient to implement the matrix operations the project concerns itself with. To people not familiar with efficient low-level math, the majority of the computation time is usually spent fetching values from memory. The average processor can do a _lot_ of multiplications and additions in the time it takes to fetch a value from memory.
 
-`finch-tensor` implements the looplets below in `src/finch/compile/looplets.py`. The diagrams are from [Finch.jl](https://github.com/finch-tensor/Finch.jl) (MIT License), and the [Looplets paper](https://arxiv.org/abs/2209.05250) defines each one.
+`finch-tensor` implements the six looplets in the following table in `src/finch/compile/looplets.py`. The diagrams are from [Finch.jl](https://github.com/finch-tensor/Finch.jl) (MIT License), and the [Looplets paper](https://arxiv.org/abs/2209.05250) defines each one.
 
 | Looplet | Diagram |
 | :--- | :--- |
