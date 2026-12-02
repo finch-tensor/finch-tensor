@@ -44,7 +44,8 @@ When you open a pull request, make sure to label it and link the issue it addres
 Every pull request must also include:
 
 - A description of what is being contributed.
-- A declaration of whether the pull request was completely AI generated.
+- A declaration of whether LLMs were used to generate the code, and to what extent
+  (see [AI Usage](#ai-usage)).
 
 We recommend opening a draft pull request to solicit feedback early, before the work
 is finished. We merge a pull request only after all CI tests pass.
@@ -62,6 +63,15 @@ Keep each pull request focused and easy to review:
 - State in the description if the pull request contains a breaking change.
 - Do not squash commits while a review is in progress.
 - Help reviewers by commenting on your own pull request to explain non-obvious changes.
+
+### AI Usage
+
+We welcome the use of AI and LLM-assisted coding. We ask that you declare in your pull
+request whether you used LLMs to generate the code, and to what extent, for example the
+whole change, individual functions, or only the tests. For large pull requests with
+extensive LLM-assisted code, we ask that you stack pull requests: split the work into a
+sequence of smaller pull requests, each based on the branch of the previous one, so that
+maintainers can review one part at a time.
 
 ### Reviewing and Merging
 
