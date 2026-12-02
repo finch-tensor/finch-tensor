@@ -2,14 +2,21 @@
 
 `finch-tensor` replaces hand-written sparse kernels with a compiler. It traces a program written against the [Array API standard](https://data-apis.org/array-api/latest/), chooses a loop order and intermediate formats, and generates code specialized to how every input is stored.
 
-## Sparse tensors in Python
-
 A sparse tensor is an array of any number of dimensions that stores only the entries that differ from a fill value, usually zero. Python libraries support sparse tensors unevenly:
 
 - [`scipy.sparse`](https://docs.scipy.org/doc/scipy/reference/sparse.html) provides seven formats (CSR, CSC, COO, BSR, DIA, DOK, and LIL) for one- and two-dimensional arrays. Since SciPy 1.15, its COO format also holds arrays with more than two dimensions, while the other six formats remain limited to two.
 - [`pydata/sparse`](https://sparse.pydata.org/) supports arrays of any number of dimensions in its COO, GCXS, and DOK formats.
 
 Both libraries implement each operation separately for a fixed set of storage formats. Supporting a new operation or format therefore means writing new kernels, and neither library supports binary operations on tensors of different formats.
+
+| Feature / Tool                      | [`finch-tensor`](https://github.com/finch-tensor/finch-tensor) | [`scipy.sparse`](https://docs.scipy.org/doc/scipy/reference/sparse.html) | [`pydata/sparse`](https://sparse.pydata.org/) |
+| :---                                | ---:      | ---:         | ---:          |
+| Sparse Array Operations and Formats | &check;   | &check;      | &check;       |
+| Tensor Support                      | &check;   | COO only     | &check;       |
+| Optimizing Compiler / Scheduler     | &check;   | &cross;      | &cross;       |
+| Custom Sparse Array Formats         | &check;   | &cross;      | &cross;       |
+| Binary operations supported on tensors of different formats | &check;   | &cross;      | &cross;       |
+| Multiple Backend Targets            | &check;   | &cross;      | &check;       |
 
 ## Formats built from levels
 
@@ -63,14 +70,3 @@ array([2.1, 3.3, 4.4, 6.5])
 ## Schedulers and backends
 
 A scheduler decides the loop order and the format of each intermediate result, and users can swap schedulers, for example to use the [Galley](https://github.com/finch-tensor/galley-jl-python) optimizer. Users also choose the backend that runs the generated code: an interpreter for debugging, or a compiled target such as [`numba`](https://numba.pydata.org/), [`mlir`](https://mlir.llvm.org/), C, or [`julia`](https://julialang.org/).
-
-## How it compares
-
-| Feature / Tool                      | [`finch-tensor`](https://github.com/finch-tensor/finch-tensor) | [`scipy.sparse`](https://docs.scipy.org/doc/scipy/reference/sparse.html) | [`pydata/sparse`](https://sparse.pydata.org/) |
-| :---                                | ---:      | ---:         | ---:          |
-| Sparse Array Operations and Formats | &check;   | &check;      | &check;       |
-| Tensor Support                      | &check;   | COO only     | &check;       |
-| Optimizing Compiler / Scheduler     | &check;   | &cross;      | &cross;       |
-| Custom Sparse Array Formats         | &check;   | &cross;      | &cross;       |
-| Binary operations supported on tensors of different formats | &check;   | &cross;      | &cross;       |
-| Multiple Backend Targets            | &check;   | &cross;      | &check;       |
