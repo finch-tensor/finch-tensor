@@ -19,7 +19,9 @@ Both libraries implement each operation separately for a fixed set of storage fo
 
 ## Formats built from levels
 
-`finch-tensor` builds each tensor format from a stack of levels, one per dimension. Dense, sparse list, sparse hash, sparse bytemap, and sparse COO levels compose into formats such as CSR, DCSR, and CSF.
+`finch-tensor` describes a tensor format as a stack of levels, one per dimension (a `sparse_coo` level can cover several), with an `element` level at the bottom that holds the values. It supports five level types: `dense`, `sparse_list`, `sparse_hash`, `sparse_bytemap`, and `sparse_coo`.
+
+Composing levels produces familiar formats. `dense(sparse_list(element))` is CSR, `sparse_list(sparse_list(element))` is DCSR, `dense(sparse_list(sparse_list(element)))` is CSF for three-dimensional tensors, and `dense(sparse_hash(element))` stores each row of a matrix as a hash table.
 
 ```py
 csr = finch.fiber_tensor(finch.dense(finch.sparse_list(finch.element(0.0), finch.intp)))
