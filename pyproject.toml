@@ -91,6 +91,7 @@ test-c = { features = ["test", "c"], solve-group = "default" }
 test-mlir = { features = ["test", "mlir"], solve-group = "mlir" }
 mindeps = { features = ["test", "mindeps"], solve-group = "mindeps" }
 benchmark = { features = ["test", "benchmark"], solve-group = "default" }
+benchmark-mlir = { features = ["test", "benchmark", "mlir"], solve-group = "mlir" }
 c = { features = ["c"], solve-group = "default" }
 mlir = { features = ["mlir"], solve-group = "mlir" }
 c-gcc = { features = ["c-gcc"], solve-group = "default" }
@@ -165,6 +166,11 @@ default-environment = "test-julia"
 cmd = "pytest --codspeed benchmarks/"
 depends-on = [{task = "compile", environment = "benchmark"}]
 default-environment = "benchmark"
+
+[tool.pixi.feature.mlir.tasks.benchmark-mlir]
+cmd = "pytest --codspeed benchmarks/test_simple.py benchmarks/test_jit.py -k compile_mlir"
+depends-on = [{task = "compile", environment = "benchmark-mlir"}]
+default-environment = "benchmark-mlir"
 
 [tool.pixi.feature.julia.tasks.benchmark-julia]
 cmd = "pytest --codspeed-mode walltime benchmarks/test_julia_boeing.py benchmarks/test_julia_bellman_ford.py benchmarks/test_julia_interop.py benchmarks/test_galley.py"
