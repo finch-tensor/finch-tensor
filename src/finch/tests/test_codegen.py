@@ -967,6 +967,34 @@ def test_e2e_transpose_numba(a, dtype):
     finch_assert_equal(result, a.T)
 
 
+@pytest.mark.c_backend
+@pytest.mark.usefixtures("c_compiler")
+@pytest.mark.parametrize("dtype", [np.float64, np.int64])
+def test_e2e_c(fmt_fn, dtype):
+    a = np.array([[2, 0, 3], [1, 3, -1], [1, 1, 8]], dtype=dtype)
+    b = np.array([[4, 1, 9], [2, 2, 4], [4, 4, -5]], dtype=dtype)
+
+    fmt = fmt_fn(dtype)
+    wa = finch.defer(finch.asarray(a, format=fmt))
+    wb = finch.defer(finch.asarray(b, format=fmt))
+
+    result = finch.compute(finch.matmul(wa, wb))
+    finch_assert_equal(result, a @ b)
+
+
+@pytest.mark.c_backend
+@pytest.mark.usefixtures("c_compiler")
+def test_e2e_c_csr_multiply():
+    a = sps.random(20, 30, density=0.2, format="csr", random_state=1)
+    b = sps.random(20, 30, density=0.2, format="csr", random_state=2)
+
+    wa = finch.defer(finch.FiberTensor.from_scipy_csr(a))
+    wb = finch.defer(finch.FiberTensor.from_scipy_csr(b))
+
+    result = finch.compute(finch.multiply(wa, wb))
+    finch_assert_equal(result, a.multiply(b).toarray())
+
+
 @mlir_backend
 @pytest.mark.usefixtures("mlir_compiler")
 @pytest.mark.parametrize("dtype", [np.float64, np.int64])
