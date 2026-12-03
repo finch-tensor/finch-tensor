@@ -1019,6 +1019,39 @@ def test_e2e_mlir_dense_matmul(fmt_fn, dtype):
 
 
 @mlir_backend
+@pytest.mark.usefixtures("mlir_compiler")
+def test_e2e_mlir_sparse_vector_add():
+    # The dense 1-D output's strides are set from the tuple literal (1,).
+    a = np.array([0, 2, 0, 0, 5, 0, 1, 0], dtype=np.int64)
+    b = np.array([3, 0, 0, 4, 1, 0, 0, 6], dtype=np.int64)
+    fmt = fiber_tensor(
+        sparse_list(
+            element(np.int64(0), ftype(np.int64), ftype(np.intp), NumpyBufferFType),
+            ftype(np.intp),
+        )
+    )
+    assert isinstance(fmt, FiberTensorFType)
+
+    def to_sparse(x):
+        (idx,) = np.nonzero(x)
+        return fmt.from_fields(
+            fmt.lvl_t.from_fields(
+                fmt.lvl_t.lvl_t.from_fields(x[idx]),
+                np.intp(x.shape[0]),
+                NumpyBuffer(np.array([0, len(idx)], dtype=np.intp)),
+                NumpyBuffer(idx.astype(np.intp)),
+            ),
+            x.shape,
+            np.intp(0),
+        )
+
+    aa, bb = to_sparse(a), to_sparse(b)
+
+    result = finch.compute(finch.defer(aa) + finch.defer(bb))
+    finch_assert_equal(result, a + b)
+
+
+@mlir_backend
 def test_matmul_mlir_regression(file_regression):
     m, k, n = 2, 3, 4
     ab = NumpyBuffer(np.zeros(m * k, dtype=np.float64))
