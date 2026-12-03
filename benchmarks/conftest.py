@@ -18,6 +18,9 @@ from finch.autoschedule import (
     ]
 )
 def scheduler(request):
+    # MLIR benchmarks run in the separate benchmark-mlir environment.
+    if request.param is COMPILE_MLIR:
+        pytest.importorskip("mlir", reason="MLIR Python bindings not installed.")
     old = ft.get_default_scheduler()
     ft.set_default_scheduler(ctx=request.param)
     yield
