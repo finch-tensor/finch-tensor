@@ -1,13 +1,19 @@
 import pytest
 
 import finch as ft
-from finch.autoschedule import COMPILE_MLIR, COMPILE_NUMBA, COMPILE_NUMBA_GALLEY
+from finch.autoschedule import (
+    COMPILE_C,
+    COMPILE_MLIR,
+    COMPILE_NUMBA,
+    COMPILE_NUMBA_GALLEY,
+)
 
 
 @pytest.fixture(
     params=[
         pytest.param(COMPILE_NUMBA_GALLEY, id="compile_numba_galley"),
         pytest.param(COMPILE_NUMBA, id="compile_numba"),
+        pytest.param(COMPILE_C, id="compile_c"),
         pytest.param(COMPILE_MLIR, id="compile_mlir"),
     ]
 )
