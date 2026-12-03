@@ -26,4 +26,4 @@ This code base often solves similar problems in different aspects of the system.
 2. If you run existing test files, you should run targeted tests not whole suites.
 
 ## The Final Report
-You should write a final report which is at most 250 lines and which has a section for each review step. Within each step, it should order its findings by severity. At the top, it should highlight the most important issue found over all of the steps.
+You should write a final report which is at most 100 lines and which has a section for each review step. Within each step, it should order its findings by severity. At the top, it should highlight the most important issue found over all of the steps.
