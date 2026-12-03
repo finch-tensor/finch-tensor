@@ -15,6 +15,7 @@ import finch.finch_assembly as asm
 from finch import (
     DenseLevelFType,
     FiberTensorFType,
+    SparseListLevelFType,
     dense,
     element,
     ffuncs,
@@ -1003,12 +1004,14 @@ def test_e2e_mlir_sparse_vector_add():
         )
     )
     assert isinstance(fmt, FiberTensorFType)
+    lvl_t = fmt.lvl_t
+    assert isinstance(lvl_t, SparseListLevelFType)
 
     def to_sparse(x):
         (idx,) = np.nonzero(x)
         return fmt.from_fields(
-            fmt.lvl_t.from_fields(
-                fmt.lvl_t.lvl_t.from_fields(x[idx]),
+            lvl_t.from_fields(
+                lvl_t.lvl_t.from_fields(x[idx]),
                 np.intp(x.shape[0]),
                 NumpyBuffer(np.array([0, len(idx)], dtype=np.intp)),
                 NumpyBuffer(idx.astype(np.intp)),
