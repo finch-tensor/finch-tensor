@@ -19,9 +19,11 @@ from .capture import LogicCapture
 from .compiler import CompilerFormLowerer, LogicCompiler, NotationGenerator
 from .default_schedulers import (
     COMPILE_C,
+    COMPILE_C_GALLEY,
     COMPILE_JULIA,
     COMPILE_JULIA_GALLEY,
     COMPILE_MLIR,
+    COMPILE_MLIR_GALLEY,
     COMPILE_NUMBA,
     COMPILE_NUMBA_GALLEY,
     INTERPRET_ASSEMBLY,
@@ -56,9 +58,11 @@ from .workspacer import DefaultLogicWorkspacer, LogicWorkspacer
 
 __all__ = [
     "COMPILE_C",
+    "COMPILE_C_GALLEY",
     "COMPILE_JULIA",
     "COMPILE_JULIA_GALLEY",
     "COMPILE_MLIR",
+    "COMPILE_MLIR_GALLEY",
     "COMPILE_NUMBA",
     "COMPILE_NUMBA_GALLEY",
     "INTERPRET_ASSEMBLY",
