@@ -1,7 +1,12 @@
 import pytest
 
 import finch as ft
-from finch.autoschedule import COMPILE_NUMBA, COMPILE_NUMBA_GALLEY, COMPILE_C, COMPILE_MLIR
+from finch.autoschedule import (
+    COMPILE_C,
+    COMPILE_MLIR,
+    COMPILE_NUMBA,
+    COMPILE_NUMBA_GALLEY,
+)
 
 
 @pytest.fixture(
