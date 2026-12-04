@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from finch.autoschedule.tensor_stats.bound_stats import DCStatsFactory
 from finch.autoschedule.tensor_stats.fd_stats import FDStatsFactory
 from finch.autoschedule.tensor_stats.memo_stats import MemoStatsFactory
-from finch.codegen import MLIRCompiler, NumbaCompiler
+from finch.codegen import CCompiler, MLIRCompiler, NumbaCompiler
 from finch.compile import CompilerMode, NotationCompiler
 from finch.compile_jl.compiler import FinchJLCompiler
 from finch.compile_jl.julia import julia_available
@@ -180,6 +180,34 @@ COMPILE_MLIR = LogicNormalizer(
                                     LogicCompiler(
                                         NotationCompiler(
                                             MLIRCompiler(),
+                                            ctx_transforms=(
+                                                LowerPackedStructSlots(),
+                                                AssemblySimplify(),
+                                            ),
+                                        )
+                                    )
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+        )
+    )
+)
+
+COMPILE_C = LogicNormalizer(
+    LogicExecutor(
+        DefaultLogicFactorizer(
+            LogicSimplify(
+                DefaultLoopOrderer(
+                    DefaultLogicWorkspacer(
+                        LogicFuseMerger(
+                            DefaultLogicFormatter(
+                                CompilerFormLowerer(
+                                    LogicCompiler(
+                                        NotationCompiler(
+                                            CCompiler(),
                                             ctx_transforms=(
                                                 LowerPackedStructSlots(),
                                                 AssemblySimplify(),

@@ -23,13 +23,16 @@ jobs:
       - uses: prefix-dev/setup-pixi@v0.11.3
         with:
           pixi-version: v0.84.2
-          environments: benchmark
+          environments: >-
+            benchmark
+            benchmark-mlir
       - name: Run benchmarks
         uses: CodSpeedHQ/action@v5
         with:
           mode: simulation,memory
           run: |
-            pixi run benchmark -vvv -m "not slow"
+            pixi run benchmark -vvv -m "not slow and not mlir_backend"
+            pixi run benchmark-mlir -vvv -m "not slow and mlir_backend"
 
   instructions:
     name: How to run benchmarks
