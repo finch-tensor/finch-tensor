@@ -9,7 +9,7 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    # Pull request previews push to the same branch, so deployments take turns.
+    # Pushes to gh-pages must not overlap, so deployments take turns.
     concurrency:
       group: gh-pages
       cancel-in-progress: false
@@ -29,6 +29,4 @@ jobs:
         with:
           branch: gh-pages
           folder: site
-          # Keep the pull request previews that live alongside the main site.
-          clean-exclude: pr-preview/
           force: false
