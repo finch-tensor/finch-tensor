@@ -5,17 +5,15 @@ on:
       - master
       - main
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 jobs:
   deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    # Pushes to gh-pages must not overlap, so deployments take turns.
+    concurrency:
+      group: gh-pages
+      cancel-in-progress: false
     steps:
-      - uses: actions/configure-pages@v6
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -25,8 +23,10 @@ jobs:
           environments: >-
             docs
       - run: pixi run build-docs -- --clean
-      - uses: actions/upload-pages-artifact@v5
+      # GitHub Pages serves the gh-pages branch through Jekyll unless told not to.
+      - run: touch site/.nojekyll
+      - uses: JamesIves/github-pages-deploy-action@v4
         with:
-          path: site
-      - uses: actions/deploy-pages@v5
-        id: deployment
+          branch: gh-pages
+          folder: site
+          force: false
