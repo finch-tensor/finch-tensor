@@ -8,7 +8,7 @@ Sparse and structured array programming for Python, from the [Finch](https://fin
 
 <h3>
 
-[Documentation](https://finch-tensor.org/finch-tensor/) | [Issues](https://github.com/finch-tensor/finch-tensor/issues) | [Contributing](CONTRIBUTING.md) | [Finch.jl](https://github.com/finch-tensor/Finch.jl)
+[Documentation](https://finch-tensor.org/finch-tensor/) | [Issues](https://github.com/finch-tensor/finch-tensor/issues) | [Contributing](https://finch-tensor.org/finch-tensor/contributing/) | [Finch.jl](https://github.com/finch-tensor/Finch.jl)
 
 </h3>
 
@@ -30,7 +30,7 @@ pip install finch-tensor
 ```
 
 ## Contributing
-See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines, development setup, and best practices.
+See the [Contributing Guide](https://finch-tensor.org/finch-tensor/contributing/) for guidelines, development setup, and best practices.
 
 ## Sponsors
 
