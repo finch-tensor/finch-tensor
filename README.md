@@ -1,11 +1,26 @@
-# 🚧⚠️ Under construction, use Finch.jl for comparisons ⚠️🚧
+<div align="center">
+
+<img alt="finch-tensor logo" src="docs/images/logo.png" width="120">
 
 # finch-tensor
 
-Sparse array programming backed by Numba. [Documentation](https://finch-tensor.org/finch-tensor/)
+Sparse and structured array programming for Python, from the [Finch](https://finch-tensor.org) project and the Python counterpart of [Finch.jl](https://github.com/finch-tensor/Finch.jl).
 
-## Source
-The source code for `finch-tensor` is available on GitHub at [https://github.com/finch-tensor/finch-tensor](https://github.com/FinchTensor/finch-tensor)
+<h3>
+
+[Documentation](https://finch-tensor.org/finch-tensor/) | [Issues](https://github.com/finch-tensor/finch-tensor/issues) | [Contributing](CONTRIBUTING.md) | [Finch.jl](https://github.com/finch-tensor/Finch.jl)
+
+</h3>
+
+[![PyPI](https://img.shields.io/pypi/v/finch-tensor)](https://pypi.org/project/finch-tensor/)
+[![CI](https://github.com/finch-tensor/finch-tensor/actions/workflows/ci.yml/badge.svg)](https://github.com/finch-tensor/finch-tensor/actions/workflows/ci.yml)
+[![Docs](https://github.com/finch-tensor/finch-tensor/actions/workflows/publish-docs.yml/badge.svg)](https://github.com/finch-tensor/finch-tensor/actions/workflows/publish-docs.yml)
+[![GitHub Repo stars](https://img.shields.io/github/stars/finch-tensor/finch-tensor)](https://github.com/finch-tensor/finch-tensor/stargazers)
+
+</div>
+
+> [!WARNING]
+> `finch-tensor` is under construction. Use [Finch.jl](https://github.com/finch-tensor/Finch.jl) for comparisons and benchmarking.
 
 ## Installation
 
