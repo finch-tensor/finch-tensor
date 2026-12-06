@@ -6,6 +6,11 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
+        <meta name="description" content="Sparse tensor programming in pure-Python.">
+      
+      
+      
+        <link rel="canonical" href="https://finch-tensor.org/finch-tensor/autoapi/finch/finch_fused/dataflow/">
       
       
       
@@ -18,16 +23,24 @@
         
       
       
-      <link rel="icon" href="../../../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+      <link rel="icon" href="../../../../images/favicon.ico">
+      <meta name="generator" content="zensical-0.1.1">
     
     
       
-        <title>dataflow - Finch Tensor</title>
+        <title>dataflow - finch-tensor</title>
       
     
     
-      <link rel="stylesheet" href="../../../../assets/stylesheets/main.ec1eaa64.min.css">
+      
+        
+      
+      <link rel="stylesheet" href="../../../../assets/stylesheets/modern/main.ebb7f775.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../../../assets/stylesheets/modern/palette.b60ce83d.min.css">
       
       
 
@@ -41,14 +54,12 @@
         
         
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
-        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,500,500i,700,700i%7CJetBrains+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
       
     
     
-      <link rel="stylesheet" href="../../../../assets/_mkdocstrings.css">
-    
-    <script>__md_scope=new URL("../../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
 
@@ -57,19 +68,23 @@
   </head>
   
   
-    <body dir="ltr">
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo">
   
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
     <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
-    <label class="md-overlay" for="__drawer"></label>
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
     <div data-md-component="skip">
-      
-        
-        <a href="#finch.finch_fused.dataflow" class="md-skip">
-          Skip to content
-        </a>
-      
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
     </div>
     <div data-md-component="announce">
       
@@ -82,21 +97,21 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../../.." title="Finch Tensor" class="md-header__button md-logo" aria-label="Finch Tensor" data-md-component="logo">
+    <a href="../../../.." title="finch-tensor" class="md-header__button md-logo" aria-label="finch-tensor" data-md-component="logo">
       
-  
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+  <img src="../../../../images/logo.png" alt="finch-tensor">
 
     </a>
     <label class="md-header__button md-icon" for="__drawer">
       
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
     </label>
     <div class="md-header__title" data-md-component="header-title">
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            Finch Tensor
+            finch-tensor
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -109,24 +124,64 @@
       </div>
     </div>
     
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="none" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="none" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
     
       <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
     
     
     
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
     
-      <div class="md-header__source">
+    <div class="md-header__source">
+      
         <a href="https://github.com/finch-tensor/finch-tensor" title="Go to repository" class="md-source" data-md-component="source">
   <div class="md-source__icon md-icon">
     
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
   </div>
   <div class="md-source__repository">
     GitHub
   </div>
 </a>
-      </div>
-    
+      
+    </div>
   </nav>
   
 </header>
@@ -150,22 +205,23 @@
 
 
 
-<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
-  <label class="md-nav__title" for="__drawer">
-    <a href="../../../.." title="Finch Tensor" class="md-nav__button md-logo" aria-label="Finch Tensor" data-md-component="logo">
-      
   
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+<nav class="md-nav md-nav--primary md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../../.." title="finch-tensor" class="md-nav__button md-logo" aria-label="finch-tensor" data-md-component="logo">
+      
+  <img src="../../../../images/logo.png" alt="finch-tensor">
 
     </a>
-    Finch Tensor
+    finch-tensor
   </label>
   
     <div class="md-nav__source">
       <a href="https://github.com/finch-tensor/finch-tensor" title="Go to repository" class="md-source" data-md-component="source">
   <div class="md-source__icon md-icon">
     
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
   </div>
   <div class="md-source__repository">
     GitHub
@@ -189,8 +245,7 @@
   <span class="md-ellipsis">
     
   
-    Introduction
-  
+  Home
 
     
   </span>
@@ -209,15 +264,66 @@
   
   
     <li class="md-nav__item">
-      <a href="https://github.com/finch-tensor/finch-tensor/issues" class="md-nav__link">
+      <a href="../../../../why-finch-tensor/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Issue Tracker
+  Why finch-tensor
+
+    
+  </span>
   
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../documentation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  User Documentation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contributing
 
     
   </span>
@@ -239,6 +345,12 @@
   
     
     
+      
+        
+      
+        
+      
+    
     
     
     
@@ -246,18 +358,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
         
           
-          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-    API Reference
-  
+  finch-tensor API
 
     
   </span>
@@ -267,19 +378,19 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_3">
-            <span class="md-nav__icon md-icon"></span>
-            
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_5">
+              <span class="md-nav__icon md-icon"></span>
+              
   
-    API Reference
-  
+  finch-tensor API
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+                  
   
   
   
@@ -292,8 +403,7 @@
   <span class="md-ellipsis">
     
   
-    conftest
-  
+  conftest
 
     
   </span>
@@ -304,10 +414,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
     
@@ -315,6 +425,44 @@
   
   
     
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -323,45 +471,73 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2" checked>
         
           
-          <label class="md-nav__link" for="__nav_3_2" id="__nav_3_2_label" tabindex="0">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../../" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
     
   
-    finch
-  
+  finch
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_2_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_3_2">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    finch
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
+              <label class="md-nav__link " for="__nav_5_2" id="__nav_5_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_2_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_5_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  finch
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
                 
+              
+                
+                  
   
   
   
   
     
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -370,40 +546,48 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_1" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_2" >
         
           
-          <label class="md-nav__link" for="__nav_3_2_1" id="__nav_3_2_1_label" tabindex="0">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../../algebra/" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
     
   
-    algebra
-  
+  algebra
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_2_1_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2_1">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    algebra
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
+              <label class="md-nav__link " for="__nav_5_2_2" id="__nav_5_2_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  algebra
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
                 
+              
+                
+                  
   
   
   
@@ -416,8 +600,7 @@
   <span class="md-ellipsis">
     
   
-    algebra
-  
+  algebra
 
     
   </span>
@@ -428,10 +611,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -444,8 +627,7 @@
   <span class="md-ellipsis">
     
   
-    devices
-  
+  devices
 
     
   </span>
@@ -456,10 +638,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -472,8 +654,7 @@
   <span class="md-ellipsis">
     
   
-    ffuncs
-  
+  ffuncs
 
     
   </span>
@@ -484,10 +665,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -500,8 +681,7 @@
   <span class="md-ellipsis">
     
   
-    fill
-  
+  fill
 
     
   </span>
@@ -512,10 +692,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -528,8 +708,7 @@
   <span class="md-ellipsis">
     
   
-    ftypes
-  
+  ftypes
 
     
   </span>
@@ -540,10 +719,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -556,8 +735,7 @@
   <span class="md-ellipsis">
     
   
-    tensor
-  
+  tensor
 
     
   </span>
@@ -568,10 +746,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -584,8 +762,7 @@
   <span class="md-ellipsis">
     
   
-    utils
-  
+  utils
 
     
   </span>
@@ -596,18 +773,19 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -620,8 +798,7 @@
   <span class="md-ellipsis">
     
   
-    array_namespace_info
-  
+  array_namespace_info
 
     
   </span>
@@ -632,15 +809,59 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -649,68 +870,48 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_3" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_4" >
         
           
-          <label class="md-nav__link" for="__nav_3_2_3" id="__nav_3_2_3_label" tabindex="0">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../../autoschedule/" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
     
   
-    autoschedule
-  
+  autoschedule
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5_2_4" id="__nav_5_2_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_2_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2_3">
-            <span class="md-nav__icon md-icon"></span>
-            
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_4">
+              <span class="md-nav__icon md-icon"></span>
+              
   
-    autoschedule
-  
+  autoschedule
 
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../autoschedule/cache/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    cache
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
               
                 
+                  
   
   
   
@@ -723,8 +924,7 @@
   <span class="md-ellipsis">
     
   
-    capture
-  
+  capture
 
     
   </span>
@@ -735,10 +935,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -751,8 +951,7 @@
   <span class="md-ellipsis">
     
   
-    compiler
-  
+  compiler
 
     
   </span>
@@ -763,15 +962,29 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -780,40 +993,48 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_3_4" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_4_4" >
         
           
-          <label class="md-nav__link" for="__nav_3_2_3_4" id="__nav_3_2_3_4_label" tabindex="0">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../../autoschedule/cost_models/" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
     
   
-    cost_models
-  
+  cost_models
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_3_2_3_4_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2_3_4">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    cost_models
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
+              <label class="md-nav__link " for="__nav_5_2_4_4" id="__nav_5_2_4_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_5_2_4_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_4_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  cost_models
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
                 
+              
+                
+                  
   
   
   
@@ -826,8 +1047,7 @@
   <span class="md-ellipsis">
     
   
-    cost_models
-  
+  cost_models
 
     
   </span>
@@ -838,10 +1058,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -854,8 +1074,7 @@
   <span class="md-ellipsis">
     
   
-    factorize_cost_models
-  
+  factorize_cost_models
 
     
   </span>
@@ -866,38 +1085,10 @@
     </li>
   
 
-              
-            
+                
               
                 
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../autoschedule/cost_models/format_cost_models/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    format_cost_models
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
+                  
   
   
   
@@ -910,8 +1101,7 @@
   <span class="md-ellipsis">
     
   
-    loop_cost_models
-  
+  loop_cost_models
 
     
   </span>
@@ -922,18 +1112,46 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../autoschedule/cost_models/protocol_cost_models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  protocol_cost_models
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -946,8 +1164,7 @@
   <span class="md-ellipsis">
     
   
-    default_schedulers
-  
+  default_schedulers
 
     
   </span>
@@ -958,10 +1175,37 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../autoschedule/drop_fills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  drop_fills
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
   
   
   
@@ -974,8 +1218,7 @@
   <span class="md-ellipsis">
     
   
-    einsum
-  
+  einsum
 
     
   </span>
@@ -986,10 +1229,37 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../autoschedule/embedding_cache/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  embedding_cache
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
   
   
   
@@ -1002,8 +1272,7 @@
   <span class="md-ellipsis">
     
   
-    executor
-  
+  executor
 
     
   </span>
@@ -1014,15 +1283,52 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../autoschedule/factor_cache/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  factor_cache
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
   
   
   
   
     
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1031,45 +1337,69 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_3_8" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_4_11" >
         
           
-          <label class="md-nav__link" for="__nav_3_2_3_8" id="__nav_3_2_3_8_label" tabindex="0">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../../autoschedule/factorizer/" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
     
   
-    factorizer
-  
+  factorizer
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_3_2_3_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2_3_8">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    factorizer
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
+              <label class="md-nav__link " for="__nav_5_2_4_11" id="__nav_5_2_4_11_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_5_2_4_11_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_4_11">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  factorizer
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
                 
+              
+                
+                  
   
   
   
   
     
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1078,40 +1408,48 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_3_8_1" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_4_11_2" >
         
           
-          <label class="md-nav__link" for="__nav_3_2_3_8_1" id="__nav_3_2_3_8_1_label" tabindex="0">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../../autoschedule/factorizer/galley_factorizer/" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
     
   
-    galley_factorizer
-  
+  galley_factorizer
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="5" aria-labelledby="__nav_3_2_3_8_1_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2_3_8_1">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    galley_factorizer
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
+              <label class="md-nav__link " for="__nav_5_2_4_11_2" id="__nav_5_2_4_11_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="5" aria-labelledby="__nav_5_2_4_11_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_4_11_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  galley_factorizer
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
                 
+              
+                
+                  
   
   
   
@@ -1124,8 +1462,7 @@
   <span class="md-ellipsis">
     
   
-    annotated_query
-  
+  annotated_query
 
     
   </span>
@@ -1136,10 +1473,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -1152,8 +1489,7 @@
   <span class="md-ellipsis">
     
   
-    branch_and_bound
-  
+  branch_and_bound
 
     
   </span>
@@ -1164,10 +1500,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -1180,8 +1516,7 @@
   <span class="md-ellipsis">
     
   
-    galley_optimize
-  
+  galley_optimize
 
     
   </span>
@@ -1192,10 +1527,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -1208,8 +1543,7 @@
   <span class="md-ellipsis">
     
   
-    greedy_optimizer
-  
+  greedy_optimizer
 
     
   </span>
@@ -1220,10 +1554,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -1236,8 +1570,7 @@
   <span class="md-ellipsis">
     
   
-    query_normalization
-  
+  query_normalization
 
     
   </span>
@@ -1248,18 +1581,19 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -1272,8 +1606,7 @@
   <span class="md-ellipsis">
     
   
-    optimize
-  
+  optimize
 
     
   </span>
@@ -1284,23 +1617,36 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1309,40 +1655,48 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_3_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_4_12" >
         
           
-          <label class="md-nav__link" for="__nav_3_2_3_9" id="__nav_3_2_3_9_label" tabindex="0">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../../autoschedule/formatter/" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
     
   
-    formatter
-  
+  formatter
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_3_2_3_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2_3_9">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    formatter
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
+              <label class="md-nav__link " for="__nav_5_2_4_12" id="__nav_5_2_4_12_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_5_2_4_12_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_4_12">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  formatter
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
                 
+              
+                
+                  
   
   
   
@@ -1355,8 +1709,7 @@
   <span class="md-ellipsis">
     
   
-    formatter
-  
+  formatter
 
     
   </span>
@@ -1367,10 +1720,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -1383,8 +1736,7 @@
   <span class="md-ellipsis">
     
   
-    galley_formatter
-  
+  galley_formatter
 
     
   </span>
@@ -1395,10 +1747,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -1411,8 +1763,7 @@
   <span class="md-ellipsis">
     
   
-    smart_formatter
-  
+  smart_formatter
 
     
   </span>
@@ -1423,23 +1774,32 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     
+    
+      
+        
+          
+        
+      
+        
+      
     
     
     
@@ -1448,40 +1808,151 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_3_10" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_4_13" >
         
           
-          <label class="md-nav__link" for="__nav_3_2_3_10" id="__nav_3_2_3_10_label" tabindex="0">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../../autoschedule/fuse_merger/" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
     
   
-    loop_orderer
-  
+  fuse_merger
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_3_2_3_10_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2_3_10">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    loop_orderer
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
+              <label class="md-nav__link " for="__nav_5_2_4_13" id="__nav_5_2_4_13_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_5_2_4_13_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_4_13">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  fuse_merger
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
                 
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../autoschedule/fuse_merger/fuse_merger/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  fuse_merger
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_4_14" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../autoschedule/loop_orderer/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  loop_orderer
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5_2_4_14" id="__nav_5_2_4_14_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_5_2_4_14_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_4_14">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  loop_orderer
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
   
   
   
@@ -1494,8 +1965,7 @@
   <span class="md-ellipsis">
     
   
-    loop_order_bnb
-  
+  loop_order_bnb
 
     
   </span>
@@ -1506,10 +1976,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -1522,8 +1992,7 @@
   <span class="md-ellipsis">
     
   
-    loop_order_greedy
-  
+  loop_order_greedy
 
     
   </span>
@@ -1534,10 +2003,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -1550,8 +2019,7 @@
   <span class="md-ellipsis">
     
   
-    loop_ordering
-  
+  loop_ordering
 
     
   </span>
@@ -1562,18 +2030,19 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -1586,8 +2055,7 @@
   <span class="md-ellipsis">
     
   
-    normalize
-  
+  normalize
 
     
   </span>
@@ -1598,10 +2066,109 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_4_16" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../autoschedule/protocolizer/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  protocolizer
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5_2_4_16" id="__nav_5_2_4_16_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_5_2_4_16_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_4_16">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  protocolizer
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../autoschedule/protocolizer/protocolize/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  protocolize
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
   
   
   
@@ -1614,8 +2181,7 @@
   <span class="md-ellipsis">
     
   
-    stages
-  
+  stages
 
     
   </span>
@@ -1626,15 +2192,53 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -1643,40 +2247,48 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_3_13" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_4_18" >
         
           
-          <label class="md-nav__link" for="__nav_3_2_3_13" id="__nav_3_2_3_13_label" tabindex="0">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../../autoschedule/tensor_stats/" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
     
   
-    tensor_stats
-  
+  tensor_stats
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_3_2_3_13_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2_3_13">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    tensor_stats
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
+              <label class="md-nav__link " for="__nav_5_2_4_18" id="__nav_5_2_4_18_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_5_2_4_18_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_4_18">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  tensor_stats
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
                 
+              
+                
+                  
   
   
   
@@ -1689,8 +2301,7 @@
   <span class="md-ellipsis">
     
   
-    blocked_stats
-  
+  blocked_stats
 
     
   </span>
@@ -1701,10 +2312,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -1717,8 +2328,7 @@
   <span class="md-ellipsis">
     
   
-    blocked_uniform
-  
+  blocked_uniform
 
     
   </span>
@@ -1729,10 +2339,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -1745,8 +2355,7 @@
   <span class="md-ellipsis">
     
   
-    bound_stats
-  
+  bound_stats
 
     
   </span>
@@ -1757,24 +2366,23 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../autoschedule/tensor_stats/dense_stat/" class="md-nav__link">
+      <a href="../../autoschedule/tensor_stats/dense_stats/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    dense_stat
-  
+  dense_stats
 
     
   </span>
@@ -1785,10 +2393,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -1801,8 +2409,7 @@
   <span class="md-ellipsis">
     
   
-    dummy_stats
-  
+  dummy_stats
 
     
   </span>
@@ -1813,10 +2420,37 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../autoschedule/tensor_stats/errorlogger_stats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  errorlogger_stats
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
   
   
   
@@ -1829,8 +2463,7 @@
   <span class="md-ellipsis">
     
   
-    exact_stats
-  
+  exact_stats
 
     
   </span>
@@ -1841,10 +2474,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -1857,8 +2490,7 @@
   <span class="md-ellipsis">
     
   
-    fd_stats
-  
+  fd_stats
 
     
   </span>
@@ -1869,24 +2501,23 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../autoschedule/tensor_stats/logic_to_stats/" class="md-nav__link">
+      <a href="../../autoschedule/tensor_stats/memo_stats/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    logic_to_stats
-  
+  memo_stats
 
     
   </span>
@@ -1897,10 +2528,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -1913,8 +2544,7 @@
   <span class="md-ellipsis">
     
   
-    numeric_stats
-  
+  numeric_stats
 
     
   </span>
@@ -1925,10 +2555,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -1941,8 +2571,7 @@
   <span class="md-ellipsis">
     
   
-    sampling_stats
-  
+  sampling_stats
 
     
   </span>
@@ -1953,10 +2582,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -1969,8 +2598,7 @@
   <span class="md-ellipsis">
     
   
-    stats_interpreter
-  
+  stats_interpreter
 
     
   </span>
@@ -1981,10 +2609,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -1997,8 +2625,7 @@
   <span class="md-ellipsis">
     
   
-    tensor_stats
-  
+  tensor_stats
 
     
   </span>
@@ -2009,10 +2636,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -2025,8 +2652,7 @@
   <span class="md-ellipsis">
     
   
-    uniform_stats
-  
+  uniform_stats
 
     
   </span>
@@ -2037,10 +2663,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -2053,8 +2679,7 @@
   <span class="md-ellipsis">
     
   
-    util
-  
+  util
 
     
   </span>
@@ -2065,10 +2690,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -2081,8 +2706,7 @@
   <span class="md-ellipsis">
     
   
-    vp_stats
-  
+  vp_stats
 
     
   </span>
@@ -2093,18 +2717,19 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -2117,8 +2742,7 @@
   <span class="md-ellipsis">
     
   
-    util
-  
+  util
 
     
   </span>
@@ -2129,23 +2753,137 @@
     </li>
   
 
+                
               
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_4_20" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../autoschedule/workspacer/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  workspacer
+
+    
+  </span>
+  
+  
+
+            </a>
             
-          </ul>
-        </nav>
+              
+              <label class="md-nav__link " for="__nav_5_2_4_20" id="__nav_5_2_4_20_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_5_2_4_20_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_4_20">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  workspacer
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../autoschedule/workspacer/workspacer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  workspacer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
       
     </li>
   
 
+                
               
-            
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
               
                 
+                  
   
   
   
   
     
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -2154,45 +2892,65 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_4" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_5" >
         
           
-          <label class="md-nav__link" for="__nav_3_2_4" id="__nav_3_2_4_label" tabindex="0">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../../codegen/" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
     
   
-    codegen
-  
+  codegen
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_2_4_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2_4">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    codegen
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
+              <label class="md-nav__link " for="__nav_5_2_5" id="__nav_5_2_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  codegen
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
                 
+              
+                
+                  
   
   
   
   
     
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -2201,40 +2959,48 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_4_1" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_5_2" >
         
           
-          <label class="md-nav__link" for="__nav_3_2_4_1" id="__nav_3_2_4_1_label" tabindex="0">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../../codegen/buffers/" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
     
   
-    buffers
-  
+  buffers
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_3_2_4_1_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2_4_1">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    buffers
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
+              <label class="md-nav__link " for="__nav_5_2_5_2" id="__nav_5_2_5_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_5_2_5_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_5_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  buffers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
                 
+              
+                
+                  
   
   
   
@@ -2247,8 +3013,7 @@
   <span class="md-ellipsis">
     
   
-    malloc_buffer
-  
+  malloc_buffer
 
     
   </span>
@@ -2259,10 +3024,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -2275,8 +3040,7 @@
   <span class="md-ellipsis">
     
   
-    memref_buffer
-  
+  memref_buffer
 
     
   </span>
@@ -2287,10 +3051,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -2303,8 +3067,7 @@
   <span class="md-ellipsis">
     
   
-    numpy_buffer
-  
+  numpy_buffer
 
     
   </span>
@@ -2315,23 +3078,34 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
     
     
     
@@ -2340,40 +3114,48 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_4_2" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_5_3" >
         
           
-          <label class="md-nav__link" for="__nav_3_2_4_2" id="__nav_3_2_4_2_label" tabindex="0">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../../codegen/c_codegen/" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
     
   
-    c_codegen
-  
+  c_codegen
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_3_2_4_2_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2_4_2">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    c_codegen
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
+              <label class="md-nav__link " for="__nav_5_2_5_3" id="__nav_5_2_5_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_5_2_5_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_5_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  c_codegen
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
                 
+              
+                
+                  
   
   
   
@@ -2386,8 +3168,7 @@
   <span class="md-ellipsis">
     
   
-    c
-  
+  c
 
     
   </span>
@@ -2398,10 +3179,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -2414,8 +3195,7 @@
   <span class="md-ellipsis">
     
   
-    stages
-  
+  stages
 
     
   </span>
@@ -2426,23 +3206,34 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
     
     
     
@@ -2451,40 +3242,48 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_4_3" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_5_4" >
         
           
-          <label class="md-nav__link" for="__nav_3_2_4_3" id="__nav_3_2_4_3_label" tabindex="0">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../../codegen/mlir_codegen/" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
     
   
-    mlir_codegen
-  
+  mlir_codegen
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_3_2_4_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2_4_3">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    mlir_codegen
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
+              <label class="md-nav__link " for="__nav_5_2_5_4" id="__nav_5_2_5_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_5_2_5_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_5_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  mlir_codegen
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
                 
+              
+                
+                  
   
   
   
@@ -2497,8 +3296,7 @@
   <span class="md-ellipsis">
     
   
-    mlir
-  
+  mlir
 
     
   </span>
@@ -2509,10 +3307,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -2525,8 +3323,7 @@
   <span class="md-ellipsis">
     
   
-    stages
-  
+  stages
 
     
   </span>
@@ -2537,23 +3334,34 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
     
     
     
@@ -2562,40 +3370,48 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_4_4" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_5_5" >
         
           
-          <label class="md-nav__link" for="__nav_3_2_4_4" id="__nav_3_2_4_4_label" tabindex="0">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../../codegen/numba_codegen/" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
     
   
-    numba_codegen
-  
+  numba_codegen
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_3_2_4_4_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2_4_4">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    numba_codegen
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
+              <label class="md-nav__link " for="__nav_5_2_5_5" id="__nav_5_2_5_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_5_2_5_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_5_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  numba_codegen
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
                 
+              
+                
+                  
   
   
   
@@ -2608,8 +3424,7 @@
   <span class="md-ellipsis">
     
   
-    numba
-  
+  numba
 
     
   </span>
@@ -2620,10 +3435,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -2636,8 +3451,7 @@
   <span class="md-ellipsis">
     
   
-    stages
-  
+  stages
 
     
   </span>
@@ -2648,31 +3462,47 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -2681,40 +3511,48 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_5" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_6" >
         
           
-          <label class="md-nav__link" for="__nav_3_2_5" id="__nav_3_2_5_label" tabindex="0">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../../compile/" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
     
   
-    compile
-  
+  compile
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_2_5_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2_5">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    compile
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
+              <label class="md-nav__link " for="__nav_5_2_6" id="__nav_5_2_6_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  compile
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
                 
+              
+                
+                  
   
   
   
@@ -2727,8 +3565,7 @@
   <span class="md-ellipsis">
     
   
-    extents
-  
+  extents
 
     
   </span>
@@ -2739,10 +3576,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -2755,8 +3592,7 @@
   <span class="md-ellipsis">
     
   
-    looplets
-  
+  looplets
 
     
   </span>
@@ -2767,10 +3603,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -2783,8 +3619,7 @@
   <span class="md-ellipsis">
     
   
-    lower
-  
+  lower
 
     
   </span>
@@ -2795,10 +3630,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -2811,8 +3646,7 @@
   <span class="md-ellipsis">
     
   
-    stages
-  
+  stages
 
     
   </span>
@@ -2823,23 +3657,46 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -2848,40 +3705,48 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_6" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_7" >
         
           
-          <label class="md-nav__link" for="__nav_3_2_6" id="__nav_3_2_6_label" tabindex="0">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../../compile_jl/" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
     
   
-    compile_jl
-  
+  compile_jl
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_2_6_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2_6">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    compile_jl
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
+              <label class="md-nav__link " for="__nav_5_2_7" id="__nav_5_2_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  compile_jl
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
                 
+              
+                
+                  
   
   
   
@@ -2894,8 +3759,7 @@
   <span class="md-ellipsis">
     
   
-    analyze
-  
+  analyze
 
     
   </span>
@@ -2906,10 +3770,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -2922,8 +3786,7 @@
   <span class="md-ellipsis">
     
   
-    buffer
-  
+  buffer
 
     
   </span>
@@ -2934,10 +3797,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -2950,8 +3813,7 @@
   <span class="md-ellipsis">
     
   
-    compiler
-  
+  compiler
 
     
   </span>
@@ -2962,10 +3824,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -2978,8 +3840,7 @@
   <span class="md-ellipsis">
     
   
-    interop
-  
+  interop
 
     
   </span>
@@ -2990,10 +3851,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3006,8 +3867,7 @@
   <span class="md-ellipsis">
     
   
-    julia
-  
+  julia
 
     
   </span>
@@ -3018,10 +3878,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3034,8 +3894,7 @@
   <span class="md-ellipsis">
     
   
-    profiling
-  
+  profiling
 
     
   </span>
@@ -3046,10 +3905,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3062,8 +3921,7 @@
   <span class="md-ellipsis">
     
   
-    runtime
-  
+  runtime
 
     
   </span>
@@ -3074,10 +3932,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3090,8 +3948,7 @@
   <span class="md-ellipsis">
     
   
-    types
-  
+  types
 
     
   </span>
@@ -3102,23 +3959,32 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     
+    
+      
+        
+          
+        
+      
+        
+      
     
     
     
@@ -3127,40 +3993,48 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_8" >
         
           
-          <label class="md-nav__link" for="__nav_3_2_7" id="__nav_3_2_7_label" tabindex="0">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../../fileio/" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
     
   
-    fileio
-  
+  fileio
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_2_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2_7">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    fileio
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
+              <label class="md-nav__link " for="__nav_5_2_8" id="__nav_5_2_8_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  fileio
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
                 
+              
+                
+                  
   
   
   
@@ -3173,8 +4047,7 @@
   <span class="md-ellipsis">
     
   
-    binsparse
-  
+  binsparse
 
     
   </span>
@@ -3185,23 +4058,54 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -3210,40 +4114,48 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_8" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_9" >
         
           
-          <label class="md-nav__link" for="__nav_3_2_8" id="__nav_3_2_8_label" tabindex="0">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../../finch_assembly/" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
     
   
-    finch_assembly
-  
+  finch_assembly
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_2_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2_8">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    finch_assembly
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
+              <label class="md-nav__link " for="__nav_5_2_9" id="__nav_5_2_9_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  finch_assembly
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
                 
+              
+                
+                  
   
   
   
@@ -3256,8 +4168,7 @@
   <span class="md-ellipsis">
     
   
-    buffer
-  
+  buffer
 
     
   </span>
@@ -3268,10 +4179,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3284,8 +4195,7 @@
   <span class="md-ellipsis">
     
   
-    cfg_builder
-  
+  cfg_builder
 
     
   </span>
@@ -3296,10 +4206,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3312,8 +4222,7 @@
   <span class="md-ellipsis">
     
   
-    dataflow
-  
+  dataflow
 
     
   </span>
@@ -3324,10 +4233,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3340,8 +4249,7 @@
   <span class="md-ellipsis">
     
   
-    interpreter
-  
+  interpreter
 
     
   </span>
@@ -3352,10 +4260,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3368,8 +4276,7 @@
   <span class="md-ellipsis">
     
   
-    nodes
-  
+  nodes
 
     
   </span>
@@ -3380,10 +4287,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3396,8 +4303,7 @@
   <span class="md-ellipsis">
     
   
-    parser
-  
+  parser
 
     
   </span>
@@ -3408,10 +4314,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3424,8 +4330,7 @@
   <span class="md-ellipsis">
     
   
-    reaching_definitions
-  
+  reaching_definitions
 
     
   </span>
@@ -3436,10 +4341,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3452,8 +4357,7 @@
   <span class="md-ellipsis">
     
   
-    simplification
-  
+  simplification
 
     
   </span>
@@ -3464,10 +4368,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3480,8 +4384,7 @@
   <span class="md-ellipsis">
     
   
-    stages
-  
+  stages
 
     
   </span>
@@ -3492,10 +4395,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3508,8 +4411,7 @@
   <span class="md-ellipsis">
     
   
-    struct_slots
-  
+  struct_slots
 
     
   </span>
@@ -3520,10 +4422,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3536,8 +4438,7 @@
   <span class="md-ellipsis">
     
   
-    type_checker
-  
+  type_checker
 
     
   </span>
@@ -3548,10 +4449,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3564,8 +4465,7 @@
   <span class="md-ellipsis">
     
   
-    utils
-  
+  utils
 
     
   </span>
@@ -3576,23 +4476,38 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -3601,40 +4516,48 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_10" >
         
           
-          <label class="md-nav__link" for="__nav_3_2_9" id="__nav_3_2_9_label" tabindex="0">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../../finch_einsum/" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
     
   
-    finch_einsum
-  
+  finch_einsum
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_2_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2_9">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    finch_einsum
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
+              <label class="md-nav__link " for="__nav_5_2_10" id="__nav_5_2_10_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_10_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_10">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  finch_einsum
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
                 
+              
+                
+                  
   
   
   
@@ -3647,8 +4570,7 @@
   <span class="md-ellipsis">
     
   
-    interpreter
-  
+  interpreter
 
     
   </span>
@@ -3659,10 +4581,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3675,8 +4597,7 @@
   <span class="md-ellipsis">
     
   
-    nodes
-  
+  nodes
 
     
   </span>
@@ -3687,10 +4608,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3703,8 +4624,7 @@
   <span class="md-ellipsis">
     
   
-    parser
-  
+  parser
 
     
   </span>
@@ -3715,10 +4635,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3731,8 +4651,7 @@
   <span class="md-ellipsis">
     
   
-    stages
-  
+  stages
 
     
   </span>
@@ -3743,18 +4662,19 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
     
@@ -3762,6 +4682,22 @@
   
   
     
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -3770,40 +4706,48 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_10" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_11" checked>
         
           
-          <label class="md-nav__link" for="__nav_3_2_10" id="__nav_3_2_10_label" tabindex="0">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
     
   
-    finch_fused
-  
+  finch_fused
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_2_10_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_3_2_10">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    finch_fused
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
+              <label class="md-nav__link " for="__nav_5_2_11" id="__nav_5_2_11_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_11_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_5_2_11">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  finch_fused
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
                 
+              
+                
+                  
   
   
   
@@ -3816,8 +4760,7 @@
   <span class="md-ellipsis">
     
   
-    cfg_builder
-  
+  cfg_builder
 
     
   </span>
@@ -3828,10 +4771,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
     
@@ -3840,7 +4783,7 @@
   
     <li class="md-nav__item md-nav__item--active">
       
-      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
       
       
       
@@ -3851,8 +4794,7 @@
   <span class="md-ellipsis">
     
   
-    dataflow
-  
+  dataflow
 
     
   </span>
@@ -3862,15 +4804,14 @@
           <span class="md-nav__icon md-icon"></span>
         </label>
       
-      <a href="./" class="md-nav__link md-nav__link--active">
+      <a href="././" class="md-nav__link md-nav__link--active">
         
   
   
   <span class="md-ellipsis">
     
   
-    dataflow
-  
+  dataflow
 
     
   </span>
@@ -3881,23 +4822,24 @@
       
         
 
-<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
   
   
   
   
     <label class="md-nav__title" for="__toc">
       <span class="md-nav__icon md-icon"></span>
-      Table of contents
+      On this page
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
   <a href="#finch.finch_fused.dataflow" class="md-nav__link">
     <span class="md-ellipsis">
-      
+      <span class="md-typeset">
         dataflow
-      
+      </span>
     </span>
   </a>
   
@@ -3910,10 +4852,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3926,8 +4868,7 @@
   <span class="md-ellipsis">
     
   
-    jit
-  
+  jit
 
     
   </span>
@@ -3938,10 +4879,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3954,8 +4895,7 @@
   <span class="md-ellipsis">
     
   
-    nodes
-  
+  nodes
 
     
   </span>
@@ -3966,10 +4906,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -3982,8 +4922,7 @@
   <span class="md-ellipsis">
     
   
-    parser
-  
+  parser
 
     
   </span>
@@ -3994,23 +4933,42 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -4019,40 +4977,48 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_11" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_12" >
         
           
-          <label class="md-nav__link" for="__nav_3_2_11" id="__nav_3_2_11_label" tabindex="0">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../../finch_logic/" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
     
   
-    finch_logic
-  
+  finch_logic
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_2_11_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2_11">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    finch_logic
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
+              <label class="md-nav__link " for="__nav_5_2_12" id="__nav_5_2_12_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_12_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_12">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  finch_logic
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
                 
+              
+                
+                  
   
   
   
@@ -4065,8 +5031,7 @@
   <span class="md-ellipsis">
     
   
-    interpreter
-  
+  interpreter
 
     
   </span>
@@ -4077,10 +5042,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -4093,8 +5058,7 @@
   <span class="md-ellipsis">
     
   
-    nodes
-  
+  nodes
 
     
   </span>
@@ -4105,10 +5069,37 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../finch_logic/parser/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  parser
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
   
   
   
@@ -4121,8 +5112,7 @@
   <span class="md-ellipsis">
     
   
-    simplification
-  
+  simplification
 
     
   </span>
@@ -4133,10 +5123,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -4149,8 +5139,7 @@
   <span class="md-ellipsis">
     
   
-    stages
-  
+  stages
 
     
   </span>
@@ -4161,10 +5150,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -4177,8 +5166,7 @@
   <span class="md-ellipsis">
     
   
-    tensor_stats
-  
+  tensor_stats
 
     
   </span>
@@ -4189,23 +5177,42 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -4214,40 +5221,48 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_12" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_13" >
         
           
-          <label class="md-nav__link" for="__nav_3_2_12" id="__nav_3_2_12_label" tabindex="0">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../../finch_notation/" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
     
   
-    finch_notation
-  
+  finch_notation
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_2_12_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2_12">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    finch_notation
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
+              <label class="md-nav__link " for="__nav_5_2_13" id="__nav_5_2_13_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_13_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_13">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  finch_notation
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
                 
+              
+                
+                  
   
   
   
@@ -4260,8 +5275,7 @@
   <span class="md-ellipsis">
     
   
-    cfg_builder
-  
+  cfg_builder
 
     
   </span>
@@ -4272,10 +5286,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -4288,8 +5302,7 @@
   <span class="md-ellipsis">
     
   
-    interpreter
-  
+  interpreter
 
     
   </span>
@@ -4300,10 +5313,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -4316,8 +5329,7 @@
   <span class="md-ellipsis">
     
   
-    nodes
-  
+  nodes
 
     
   </span>
@@ -4328,10 +5340,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -4344,8 +5356,7 @@
   <span class="md-ellipsis">
     
   
-    proves
-  
+  proves
 
     
   </span>
@@ -4356,10 +5367,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -4372,8 +5383,7 @@
   <span class="md-ellipsis">
     
   
-    simplification
-  
+  simplification
 
     
   </span>
@@ -4384,10 +5394,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -4400,8 +5410,7 @@
   <span class="md-ellipsis">
     
   
-    stages
-  
+  stages
 
     
   </span>
@@ -4412,23 +5421,40 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -4437,40 +5463,48 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_13" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_14" >
         
           
-          <label class="md-nav__link" for="__nav_3_2_13" id="__nav_3_2_13_label" tabindex="0">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../../interface/" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
     
   
-    interface
-  
+  interface
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_2_13_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2_13">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    interface
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
+              <label class="md-nav__link " for="__nav_5_2_14" id="__nav_5_2_14_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_14_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_14">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  interface
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
                 
+              
+                
+                  
   
   
   
@@ -4483,8 +5517,7 @@
   <span class="md-ellipsis">
     
   
-    eager
-  
+  eager
 
     
   </span>
@@ -4495,10 +5528,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -4511,8 +5544,7 @@
   <span class="md-ellipsis">
     
   
-    fft
-  
+  fft
 
     
   </span>
@@ -4523,10 +5555,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -4539,8 +5571,7 @@
   <span class="md-ellipsis">
     
   
-    fuse
-  
+  fuse
 
     
   </span>
@@ -4551,10 +5582,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -4567,8 +5598,7 @@
   <span class="md-ellipsis">
     
   
-    lazy
-  
+  lazy
 
     
   </span>
@@ -4579,10 +5609,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -4595,8 +5625,7 @@
   <span class="md-ellipsis">
     
   
-    linalg
-  
+  linalg
 
     
   </span>
@@ -4607,23 +5636,50 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -4632,40 +5688,48 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_14" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_15" >
         
           
-          <label class="md-nav__link" for="__nav_3_2_14" id="__nav_3_2_14_label" tabindex="0">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../../symbolic/" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
     
   
-    symbolic
-  
+  symbolic
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_2_14_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2_14">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    symbolic
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
+              <label class="md-nav__link " for="__nav_5_2_15" id="__nav_5_2_15_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_15_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_15">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  symbolic
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
                 
+              
+                
+                  
   
   
   
@@ -4678,8 +5742,7 @@
   <span class="md-ellipsis">
     
   
-    dataflow
-  
+  dataflow
 
     
   </span>
@@ -4690,10 +5753,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -4706,8 +5769,7 @@
   <span class="md-ellipsis">
     
   
-    environment
-  
+  environment
 
     
   </span>
@@ -4718,10 +5780,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -4734,8 +5796,7 @@
   <span class="md-ellipsis">
     
   
-    gensym
-  
+  gensym
 
     
   </span>
@@ -4746,10 +5807,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -4762,8 +5823,7 @@
   <span class="md-ellipsis">
     
   
-    hashcons
-  
+  hashcons
 
     
   </span>
@@ -4774,10 +5834,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -4790,8 +5850,7 @@
   <span class="md-ellipsis">
     
   
-    rewriters
-  
+  rewriters
 
     
   </span>
@@ -4802,10 +5861,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -4818,8 +5877,7 @@
   <span class="md-ellipsis">
     
   
-    simplification
-  
+  simplification
 
     
   </span>
@@ -4830,10 +5888,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -4846,8 +5904,7 @@
   <span class="md-ellipsis">
     
   
-    stage
-  
+  stage
 
     
   </span>
@@ -4858,10 +5915,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -4874,8 +5931,7 @@
   <span class="md-ellipsis">
     
   
-    term
-  
+  term
 
     
   </span>
@@ -4886,10 +5942,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -4902,8 +5958,7 @@
   <span class="md-ellipsis">
     
   
-    traversal
-  
+  traversal
 
     
   </span>
@@ -4914,10 +5969,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -4930,8 +5985,7 @@
   <span class="md-ellipsis">
     
   
-    value_numbering
-  
+  value_numbering
 
     
   </span>
@@ -4942,23 +5996,48 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -4967,40 +6046,48 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_15" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_16" >
         
           
-          <label class="md-nav__link" for="__nav_3_2_15" id="__nav_3_2_15_label" tabindex="0">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../../tensor/" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
     
   
-    tensor
-  
+  tensor
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_2_15_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2_15">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    tensor
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
+              <label class="md-nav__link " for="__nav_5_2_16" id="__nav_5_2_16_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_16_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_16">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  tensor
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
                 
+              
+                
+                  
   
   
   
@@ -5013,8 +6100,7 @@
   <span class="md-ellipsis">
     
   
-    bufferized_ndarray
-  
+  bufferized_ndarray
 
     
   </span>
@@ -5025,10 +6111,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -5041,8 +6127,7 @@
   <span class="md-ellipsis">
     
   
-    fiber_tensor
-  
+  fiber_tensor
 
     
   </span>
@@ -5053,15 +6138,35 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -5070,40 +6175,48 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_15_3" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_16_4" >
         
           
-          <label class="md-nav__link" for="__nav_3_2_15_3" id="__nav_3_2_15_3_label" tabindex="0">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../../tensor/level/" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
     
   
-    level
-  
+  level
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_3_2_15_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2_15_3">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    level
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
+              <label class="md-nav__link " for="__nav_5_2_16_4" id="__nav_5_2_16_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="4" aria-labelledby="__nav_5_2_16_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_16_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  level
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
                 
+              
+                
+                  
   
   
   
@@ -5116,8 +6229,7 @@
   <span class="md-ellipsis">
     
   
-    dense_level
-  
+  dense_level
 
     
   </span>
@@ -5128,10 +6240,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -5144,8 +6256,7 @@
   <span class="md-ellipsis">
     
   
-    element_level
-  
+  element_level
 
     
   </span>
@@ -5156,10 +6267,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -5172,8 +6283,7 @@
   <span class="md-ellipsis">
     
   
-    level
-  
+  level
 
     
   </span>
@@ -5184,10 +6294,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -5200,8 +6310,7 @@
   <span class="md-ellipsis">
     
   
-    sparse_bytemap_level
-  
+  sparse_bytemap_level
 
     
   </span>
@@ -5212,10 +6321,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -5228,8 +6337,7 @@
   <span class="md-ellipsis">
     
   
-    sparse_coo_level
-  
+  sparse_coo_level
 
     
   </span>
@@ -5240,10 +6348,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -5256,8 +6364,7 @@
   <span class="md-ellipsis">
     
   
-    sparse_hash_level
-  
+  sparse_hash_level
 
     
   </span>
@@ -5268,10 +6375,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -5284,8 +6391,7 @@
   <span class="md-ellipsis">
     
   
-    sparse_list_level
-  
+  sparse_list_level
 
     
   </span>
@@ -5296,18 +6402,19 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -5320,8 +6427,7 @@
   <span class="md-ellipsis">
     
   
-    masks
-  
+  masks
 
     
   </span>
@@ -5332,10 +6438,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -5348,8 +6454,7 @@
   <span class="md-ellipsis">
     
   
-    np_wrapper
-  
+  np_wrapper
 
     
   </span>
@@ -5360,10 +6465,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -5376,8 +6481,7 @@
   <span class="md-ellipsis">
     
   
-    override_tensor
-  
+  override_tensor
 
     
   </span>
@@ -5388,10 +6492,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -5404,8 +6508,7 @@
   <span class="md-ellipsis">
     
   
-    patterns
-  
+  patterns
 
     
   </span>
@@ -5416,10 +6519,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -5432,8 +6535,7 @@
   <span class="md-ellipsis">
     
   
-    scalar
-  
+  scalar
 
     
   </span>
@@ -5444,10 +6546,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -5460,8 +6562,7 @@
   <span class="md-ellipsis">
     
   
-    traits
-  
+  traits
 
     
   </span>
@@ -5472,23 +6573,38 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
   
     
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -5497,40 +6613,48 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_16" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2_17" >
         
           
-          <label class="md-nav__link" for="__nav_3_2_16" id="__nav_3_2_16_label" tabindex="0">
-            
+          <div class="md-nav__link md-nav__container">
+            <a href="../../util/" class="md-nav__link ">
+              
   
   
   <span class="md-ellipsis">
     
   
-    util
-  
+  util
 
     
   </span>
   
   
 
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_2_16_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_2_16">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    util
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
+            </a>
             
               
+              <label class="md-nav__link " for="__nav_5_2_17" id="__nav_5_2_17_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_17_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5_2_17">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  util
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
                 
+              
+                
+                  
   
   
   
@@ -5543,8 +6667,7 @@
   <span class="md-ellipsis">
     
   
-    cache
-  
+  cache
 
     
   </span>
@@ -5555,10 +6678,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -5571,8 +6694,7 @@
   <span class="md-ellipsis">
     
   
-    config
-  
+  config
 
     
   </span>
@@ -5583,10 +6705,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -5599,8 +6721,7 @@
   <span class="md-ellipsis">
     
   
-    logging
-  
+  logging
 
     
   </span>
@@ -5611,10 +6732,10 @@
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -5627,8 +6748,7 @@
   <span class="md-ellipsis">
     
   
-    print
-  
+  print
 
     
   </span>
@@ -5639,26 +6759,29 @@
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
@@ -5671,49 +6794,14 @@
               </div>
             
             
-              
-              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
-                <div class="md-sidebar__scrollwrap">
-                  <div class="md-sidebar__inner">
-                    
-
-<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
-  
-  
-  
-  
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      Table of contents
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#finch.finch_fused.dataflow" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        dataflow
-      
-    </span>
-  </a>
-  
-</li>
-      
-    </ul>
-  
-</nav>
-                  </div>
-                </div>
-              </div>
-            
           
           
             <div class="md-content" data-md-component="content">
               
               <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
                 
                   
-
 
   
   
@@ -5767,6 +6855,8 @@
 
 
 
+
+
                 
               </article>
             </div>
@@ -5775,18 +6865,68 @@
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4M12 16V8"/></svg>
+  Back to top
+</button>
+        
       </main>
       
         <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../cfg_builder/" class="md-footer__link md-footer__link--prev" aria-label="Previous: cfg_builder">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                cfg_builder
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../jit/" class="md-footer__link md-footer__link--next" aria-label="Next: jit">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                jit
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
   
   <div class="md-footer-meta md-typeset">
     <div class="md-footer-meta__inner md-grid">
       <div class="md-copyright">
   
+    <div class="md-copyright__highlight">
+      &copy; 2026 Finch contributors
+    </div>
+  
   
     Made with
-    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
-      Material for MkDocs
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
     </a>
   
 </div>
@@ -5796,7 +6936,7 @@
 </footer>
       
     </div>
-    <div class="md-dialog" data-md-component="dialog">
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
       <div class="md-dialog__inner md-typeset"></div>
     </div>
     
@@ -5804,10 +6944,14 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../../../..", "features": [], "search": "../../../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../../../..","features":["navigation.indexes","navigation.footer","navigation.top","toc.integrate","content.code.copy"],"redirect":null,"search":"../../../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
     
     
-      <script src="../../../../assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="../../../../assets/javascripts/bundle.3cb411a8.min.js"></script>
       
     
   </body>
