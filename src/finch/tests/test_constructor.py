@@ -3,6 +3,7 @@ import pytest
 import numpy as np
 import scipy.sparse as sps
 
+from finch.algebra import StaticFill
 from finch.interface.constructor import (
     from_numpy,
     from_parts_coo,
@@ -146,6 +147,42 @@ def test_from_parts_coo_roundtrip(coords, data, shape, expected):
     np.testing.assert_array_equal(t.to_scipy().toarray(), expected)
 
 
+def test_from_parts_coo_sorts_coordinates_and_data():
+    coords = np.array([[1, 0, 0, 1], [0, 2, 1, 1]], dtype=np.int64)
+    data = np.array([10.0, 20.0, 30.0, 40.0])
+
+    tensor = from_parts_coo(coords, data, shape=(2, 3))
+    sparse = tensor.to_scipy()
+
+    np.testing.assert_array_equal(sparse.row, [0, 0, 1, 1])
+    np.testing.assert_array_equal(sparse.col, [1, 2, 0, 1])
+    np.testing.assert_array_equal(sparse.data, [30.0, 20.0, 10.0, 40.0])
+
+
+def test_from_parts_coo_accepts_index_vectors_and_infers_shape():
+    tensor = from_parts_coo(([1, 0, 0], [0, 2, 1]), [10.0, 20.0, 30.0])
+
+    assert tensor.shape == (2, 3)
+    np.testing.assert_array_equal(
+        tensor.to_scipy().toarray(),
+        np.array([[0.0, 30.0, 20.0], [10.0, 0.0, 0.0]]),
+    )
+
+
+def test_from_parts_coo_requires_shape_for_empty_coordinates():
+    with pytest.raises(
+        ValueError, match="Cannot infer shape from empty COO coordinates"
+    ):
+        from_parts_coo(np.empty((2, 0), dtype=np.int64), np.array([]))
+
+    tensor = from_parts_coo(
+        np.empty((2, 0), dtype=np.int64),
+        np.array([]),
+        shape=(2, 3),
+    )
+    assert tensor.shape == (2, 3)
+
+
 def test_from_scipy_csr_is_zero_copy():
     source = sps.csr_matrix(np.array([[1.0, 0.0, 2.0], [0.0, 3.0, 0.0]]))
     t = from_scipy(source, copy=False).to_scipy()
@@ -226,3 +263,24 @@ def test_from_scipy_coo_wraps_matrix(a):
     mat = sps.coo_matrix(a)
     t = from_scipy(mat)
     np.testing.assert_array_equal(t.to_scipy().toarray(), mat.toarray())
+
+
+@pytest.mark.parametrize("sparse_type", [sps.csr_matrix, sps.coo_matrix])
+def test_from_scipy_sparse_to_numpy_reformats_dense(sparse_type):
+    expected = np.array([[1.0, 0.0, 2.0], [0.0, 3.0, 0.0]])
+    tensor = from_scipy(sparse_type(expected))
+
+    np.testing.assert_array_equal(tensor.to_numpy(), expected)
+
+
+def test_sparse_coo_to_numpy_preserves_nonzero_fill():
+    tensor = from_parts_coo(
+        np.array([[0], [1]], dtype=np.intp),
+        np.array([2], dtype=np.int64),
+        shape=(2, 2),
+    ).with_fill(StaticFill(np.int64(7)))
+
+    np.testing.assert_array_equal(
+        tensor.to_numpy(),
+        np.array([[7, 2], [7, 7]], dtype=np.int64),
+    )
