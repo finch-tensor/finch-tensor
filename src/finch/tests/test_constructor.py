@@ -51,7 +51,7 @@ def test_from_numpy_is_zero_copy(a):
 def test_from_scipy_csr_wraps_matrix(a):
     mat = sps.csr_matrix(a)
     t = from_scipy(mat)
-    np.testing.assert_array_equal(t.to_scipy().toarray(), mat.toarray())
+    np.testing.assert_array_equal(t.to_numpy(), mat.toarray())
 
 
 @pytest.mark.parametrize(
@@ -75,7 +75,7 @@ def test_from_scipy_csr_wraps_matrix(a):
 )
 def test_from_parts_csr(data, indices, indptr, shape, expected):
     t = from_parts_csr(data, indices, indptr, shape=shape)
-    np.testing.assert_array_equal(t.to_scipy().toarray(), expected)
+    np.testing.assert_array_equal(t.to_numpy(), expected)
 
 
 def test_from_parts_csr_is_zero_copy():
@@ -84,7 +84,7 @@ def test_from_parts_csr_is_zero_copy():
     indptr = np.array([0, 2], dtype=np.int64)
     t = from_parts_csr(data, indices, indptr, shape=(1, 2))
     data[0] = 99.0
-    assert t.to_scipy().toarray()[0, 0] == 99.0
+    assert t.to_numpy()[0, 0] == 99.0
 
 
 @pytest.mark.parametrize(
@@ -122,7 +122,7 @@ def test_from_pydata_coo_roundtrip():
     sparse = pytest.importorskip("sparse")
     coo = sparse.COO(coords=[[0, 1], [0, 1]], data=[1.0, 2.0], shape=(2, 2))
     t = from_pydata(coo)
-    np.testing.assert_array_equal(t.to_scipy().toarray(), coo.todense())
+    np.testing.assert_array_equal(t.to_numpy(), coo.todense())
 
 
 @pytest.mark.parametrize(
@@ -144,7 +144,7 @@ def test_from_pydata_coo_roundtrip():
 )
 def test_from_parts_coo_roundtrip(coords, data, shape, expected):
     t = from_parts_coo(coords, data, shape=shape)
-    np.testing.assert_array_equal(t.to_scipy().toarray(), expected)
+    np.testing.assert_array_equal(t.to_numpy(), expected)
 
 
 def test_from_parts_coo_sorts_coordinates_and_data():
@@ -164,7 +164,7 @@ def test_from_parts_coo_accepts_index_vectors_and_infers_shape():
 
     assert tensor.shape == (2, 3)
     np.testing.assert_array_equal(
-        tensor.to_scipy().toarray(),
+        tensor.to_numpy(),
         np.array([[0.0, 30.0, 20.0], [10.0, 0.0, 0.0]]),
     )
 
@@ -262,7 +262,7 @@ def test_from_parts_coo_rejects_malformed(coords, data, shape, match):
 def test_from_scipy_coo_wraps_matrix(a):
     mat = sps.coo_matrix(a)
     t = from_scipy(mat)
-    np.testing.assert_array_equal(t.to_scipy().toarray(), mat.toarray())
+    np.testing.assert_array_equal(t.to_numpy(), mat.toarray())
 
 
 @pytest.mark.parametrize("sparse_type", [sps.csr_matrix, sps.coo_matrix])

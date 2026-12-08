@@ -67,6 +67,28 @@ def test_fiber_tensor_from_numpy(shape):
     np.testing.assert_array_equal(tensor.to_numpy(), arr)
 
 
+def test_fiber_tensor_from_numpy_converts_dtype_without_reformat():
+    arr = np.arange(6, dtype=np.int32).reshape((2, 3))
+    fmt = fiber_tensor(dense(dense(element(7.0, finch.float64))))
+
+    tensor = asarray(arr, format=fmt)
+
+    assert tensor.element_type == finch.float64
+    assert tensor.fill_value == 7.0
+    np.testing.assert_array_equal(tensor.to_numpy(), arr.astype(np.float64))
+
+
+def test_fiber_tensor_reformat_from_bufferized_array_converts_dtype():
+    arr = np.arange(6, dtype=np.int32).reshape((2, 3))
+    fmt = fiber_tensor(dense(dense(element(7.0, finch.float64))))
+
+    tensor = asarray(BufferizedNDArray.from_numpy(arr), format=fmt)
+
+    assert tensor.element_type == finch.float64
+    assert tensor.fill_value == 7.0
+    np.testing.assert_array_equal(tensor.to_numpy(), arr.astype(np.float64))
+
+
 @pytest.mark.parametrize("shape", [(), (2, 3)])
 def test_fiber_tensor_from_numpy_rank_mismatch(shape):
     fmt = fiber_tensor(dense(element(0, finch.int32)))

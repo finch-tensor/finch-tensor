@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import nullcontext
 from typing import Any, overload
 
 import numpy as np
@@ -20,6 +21,7 @@ from finch.autoschedule import (
     with_default_scheduler,
 )
 from finch.codegen.buffers.numpy_buffer import NumpyBuffer
+from finch.finch_assembly import Buffer
 from finch.finch_logic import (
     Field,
     HardAlias,
@@ -66,6 +68,18 @@ def _is_dense_format(lvl_fmt) -> bool:
     return False
 
 
+def _dense_from_numpy(array, format, copy):
+    if ftype(array.dtype) != format.element_type:
+        if copy is False:
+            raise ValueError(
+                "Unable to avoid a copy when converting to the requested element type."
+            )
+        array = array.astype(np_dtype(format.element_type))
+    elif copy is True:
+        array = array.copy()
+    return format.from_numpy(array)
+
+
 def _dense_format(tensor):
     lvl_fmt = element(
         fill_type=tensor.fill_value,
@@ -95,7 +109,7 @@ def _coo_to_csr(tensor):
 def to_numpy(tensor) -> np.ndarray:
     if isinstance(tensor, BufferizedNDArray):
         return tensor.to_numpy()
-    if isinstance(tensor, NumpyBuffer):
+    if isinstance(tensor, Buffer):
         return tensor.to_numpy()
 
     if is_dense_chain(tensor.lvl):
@@ -398,7 +412,14 @@ def asarray(
     explicit_device = device is not None
     device = normalize_device(device)
 
-    if isinstance(obj, Scalar):
+    if (
+        isinstance(format, FiberTensorFType)
+        and _is_dense_format(format.lvl_t)
+        and isinstance(obj, BufferizedNDArray | np.ndarray)
+    ):
+        array = to_numpy(obj) if isinstance(obj, BufferizedNDArray) else obj
+        tensor = _dense_from_numpy(array, format, copy)
+    elif isinstance(obj, Scalar):
         if copy is True or (explicit_device and obj.device != device):
             tensor = Scalar(obj.val, fill_value=obj.fill_value, device=device)
         else:
@@ -423,7 +444,6 @@ def asarray(
         tensor = from_scipy(obj, device=device, dtype=dtype, copy=copy)
     elif isinstance(obj, pydata_sparse.COO):
         tensor = from_pydata(obj, device=device, dtype=dtype, copy=copy)
-
     elif np.isscalar(obj) or obj is None:
         if dtype is not None:
             obj = ftype(dtype)(obj)
@@ -446,36 +466,26 @@ def asarray(
                 f"Cannot convert {type(obj).__name__} to a Finch tensor"
             ) from exc
 
-    if format is not None:
+    if format is not None and tensor.ftype != format:
         if (
-            isinstance(tensor, BufferizedNDArray)
-            and isinstance(format, FiberTensorFType)
-            and _is_dense_format(format.lvl_t)
+            isinstance(format, FiberTensorFType)
+            and isinstance(tensor, FiberTensor)
+            and format == _dense_format(tensor)
+            and isinstance(tensor.lvl, SparseCOOLevel)
         ):
-            array = to_numpy(tensor)
-            if ftype(array.dtype) == format.element_type:
-                tensor = format.from_numpy(array.copy() if copy is True else array)
-            else:
-                with with_default_scheduler(INTERPRET_ASSEMBLY):
-                    lazy = reformat(defer(tensor), format, device=device)
-                    tensor = compute(lazy)
-        elif isinstance(format, FiberTensorFType):
-            if (
-                isinstance(tensor, FiberTensor)
-                and format == _dense_format(tensor)
-                and isinstance(tensor.lvl, SparseCOOLevel)
-            ):
-                tensor = _coo_to_csr(tensor)
-            with with_default_scheduler(INTERPRET_ASSEMBLY):
-                lazy = reformat(defer(tensor), format, device=device)
-                tensor = compute(lazy)
-        else:
+            tensor = _coo_to_csr(tensor)
+        scheduler_context = (
+            with_default_scheduler(INTERPRET_ASSEMBLY)
+            if isinstance(format, FiberTensorFType)
+            else nullcontext()
+        )
+        with scheduler_context:
             lazy = reformat(defer(tensor), format, device=device)
             tensor = compute(lazy)
     return tensor.to_device(device) if explicit_device else tensor
 
 
-def reformat(tensor, format, *, device=None):
+def reformat(tensor, format, *, device=None, copy=None):
     from finch.interface.lazy import (
         LazyTensor,
         defer,
