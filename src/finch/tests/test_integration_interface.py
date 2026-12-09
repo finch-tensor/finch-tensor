@@ -37,6 +37,9 @@ PIPELINES = [
     pytest.param(COMPILE_JULIA_GALLEY, id="compile_julia_galley"),
 ]
 
+# The Logic and Notation interpreters only run on ndarrays.
+NDARRAY_ONLY = (INTERPRET_LOGIC, INTERPRET_NOTATION, INTERPRET_NOTATION_GALLEY)
+
 
 PROGRAMS = {
     "add": (
@@ -101,24 +104,26 @@ def _tensor(arr, fmt):
     if fmt == "ndarray":
         return finch.asarray(arr)
     levels = fmt[0] * (arr.ndim - 1) + fmt[1]
-    source_lvl = target_lvl = element(0.0)
+    source_lvl = target_lvl = element(np.int64(0))
     for char in reversed(levels):
         source_lvl, target_lvl = dense(source_lvl), LEVELS[char](target_lvl)
     source = fiber_tensor(source_lvl).from_numpy(arr)
     if source_lvl == target_lvl:
         return source
-    target = fiber_tensor(target_lvl).construct(shape=arr.shape, fill_value=0.0)
+    target = fiber_tensor(target_lvl).construct(shape=arr.shape, fill_value=np.int64(0))
     return run_copy(NumbaCompiler(), source, target)
 
 
 # Random array.
 def _random(rng, shape):
-    arr = rng.integers(1, 10, size=shape).astype(np.float64)
+    arr = rng.integers(1, 10, size=shape)
     return arr * (rng.random(shape) < 0.5)
 
 
 # Runs a program on a pipeline and compares it with numpy.
 def _check(pipeline, prgm, np_prgm, arrays, fmts):
+    if pipeline in NDARRAY_ONLY:
+        fmts = ["ndarray"] * len(arrays)
     args = [finch.defer(_tensor(a, f)) for a, f in zip(arrays, fmts, strict=True)]
     result = finch.compute(prgm(*args), ctx=pipeline)
     finch_assert_allclose(result, np_prgm(*arrays))
@@ -128,6 +133,8 @@ def _check(pipeline, prgm, np_prgm, arrays, fmts):
 @pytest.mark.parametrize("program", list(PROGRAMS))
 @pytest.mark.parametrize("pipeline", PIPELINES)
 def test_program(rng, pipeline, program, fmt):
+    if pipeline in NDARRAY_ONLY and fmt != "ndarray":
+        pytest.skip("interpreter only runs on ndarrays")
     prgm, np_prgm, shapes = PROGRAMS[program]
     arrays = [_random(rng, s) for s in shapes]
     _check(pipeline, prgm, np_prgm, arrays, [fmt] * len(arrays))
