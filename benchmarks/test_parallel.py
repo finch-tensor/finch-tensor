@@ -8,7 +8,7 @@ compilation and output resets. Both variants use identical inputs.
     pixi run -e test-mlir python -m pytest benchmarks/test_parallel.py \
         -m mlir_backend -s -q --no-cov
 
-    # C (Pixi selects the environment's C compiler)
+    # C
     pixi run -e test-c python -m pytest benchmarks/test_parallel.py \
         -m c_backend -s -q --no-cov
 
