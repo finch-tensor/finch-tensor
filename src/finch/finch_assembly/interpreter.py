@@ -267,7 +267,10 @@ class AssemblyInterpreter(UnvalidatedForm, AssemblyLoader):
                         break
                     self(body)
                 return None
-            case asm.ForLoop(asm.Variable(var_n, var_t) as var, start, end, body):
+            case (
+                asm.ForLoop(asm.Variable(var_n, var_t) as var, start, end, body)
+                | asm.ParallelForLoop(asm.Variable(var_n, var_t) as var, start, end, body)
+            ):
                 start_e = self(start)
                 end_e = self(end)
                 if not fisinstance(start_e, var_t):

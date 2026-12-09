@@ -16,9 +16,15 @@ parallel_c.cflags = [*parallel_c.cflags, "-fopenmp"]
         pytest.param(parallel_c, marks=pytest.mark.c_backend),
         pytest.param(MLIRCompiler(), marks=pytest.mark.mlir_backend),
         NumbaCompiler(),
+        asm.AssemblyInterpreter(),
     ],
 )
-def test_parallel_gemv(compiler):
+@pytest.mark.parametrize(
+    "loop_type",
+    [asm.ForLoop, asm.ParallelForLoop],
+    ids=["sequential", "parallel"],
+)
+def test_parallel_gemv(compiler, loop_type):
     m, n = 4, 3
 
     # Input matrices and vectors
@@ -26,6 +32,24 @@ def test_parallel_gemv(compiler):
     x = np.array([1, 2, 3], dtype=np.float64)
     y = np.zeros(m, dtype=np.float64)
 
+    kernel, (a_buf, x_buf, y_buf) = build_gemv(compiler, loop_type, A, x, y)
+
+    # Execute the compiled GEMV kernel
+    kernel(a_buf, x_buf, y_buf)
+
+    # Compare against NumPy
+    expected = A @ x
+
+    np.testing.assert_allclose(
+        y_buf.arr,
+        expected,
+        rtol=1e-12,
+        atol=1e-12,
+    )
+
+
+def build_gemv(compiler, loop_type, A, x, y):
+    m, n = A.shape
     # Finch buffers
     a_buf = NumpyBuffer(A.ravel())
     x_buf = NumpyBuffer(x)
@@ -84,8 +108,8 @@ def test_parallel_gemv(compiler):
         asm.Block((body,)),
     )
 
-    # Parallel outer loop over rows
-    outer_loop = asm.ParallelForLoop(
+    # Outer loop over rows
+    outer_loop = loop_type(
         i,
         asm.Literal(np.intp(0)),
         asm.Literal(np.intp(m)),
@@ -128,18 +152,7 @@ def test_parallel_gemv(compiler):
     library = compiler(prgm)
     kernel = library.gemv
 
-    # Execute the compiled GEMV kernel
-    kernel(a_buf, x_buf, y_buf)
-
-    # Compare against NumPy
-    expected = A @ x
-
-    np.testing.assert_allclose(
-        y_buf.arr,
-        expected,
-        rtol=1e-12,
-        atol=1e-12,
-    )
+    return kernel, (a_buf, x_buf, y_buf)
 
 
 @pytest.mark.parametrize(
@@ -148,9 +161,15 @@ def test_parallel_gemv(compiler):
         pytest.param(parallel_c, marks=pytest.mark.c_backend),
         pytest.param(MLIRCompiler(), marks=pytest.mark.mlir_backend),
         NumbaCompiler(),
+        asm.AssemblyInterpreter(),
     ],
 )
-def test_parallel_sddmm(compiler):
+@pytest.mark.parametrize(
+    "loop_type",
+    [asm.ForLoop, asm.ParallelForLoop],
+    ids=["sequential", "parallel"],
+)
+def test_parallel_sddmm(compiler, loop_type):
     # input matrices
     A = np.arange(5, 17, dtype=np.float64).reshape(4, 3)
     B = np.arange(3, 27, dtype=np.float64).reshape(3, 8)
@@ -214,7 +233,7 @@ def test_parallel_sddmm(compiler):
         asm.Literal(np.intp(3)),
         asm.Block((update,)),
     )
-    parallel_loop = asm.ParallelForLoop(
+    entry_loop = loop_type(
         p,
         asm.Load(row_slt, i),
         asm.Load(row_slt, next_row),
@@ -224,7 +243,7 @@ def test_parallel_sddmm(compiler):
         i,
         asm.Literal(np.intp(0)),
         asm.Literal(np.intp(4)),
-        asm.Block((parallel_loop,)),
+        asm.Block((entry_loop,)),
     )
     args = (a_v, b_v, row_v, col_v, c_v)
     prgm = asm.Module(
