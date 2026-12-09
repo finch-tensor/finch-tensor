@@ -50,10 +50,9 @@ jobs:
                 broken, and check that tests in the PR or the repository
                 exercise it.
             8.  Check that the PR's tests demonstrate the intended benefit, not
-                only that the code runs (e.g. a test that the new rewrite fires
-                when it should and not when it shouldn't, a benchmark that shows
-                the parallel implementation's speedup). Note how much of the
-                claimed benefit the tests cover and which cases they leave out.
+                only that the code runs (e.g. a test that the new rewrite
+                results in better code, a benchmark that shows the parallel
+                implementation's speedup).
             9.  We would like PRs with minimal changes.
                 a.  Consider whether the code changes are the minimal necessary
                     set of changes to achieve the goal. If not, note places in
@@ -64,8 +63,8 @@ jobs:
                 c.  Search for other places in the code that provide similar
                     functionality to the changes in this PR and point out
                     overlap.
-                d.  Examine the new tests and determine which tests are least
-                    useful to the repository on the whole.
+                d.  Prefer end-to-end tests. Examine the new tests and determine
+                    which tests are least useful to the repository on the whole.
             10. Screen for malicious code to exploit security vulnerabilities or
                 expose secrets.
             11. Verify every finding against the code again. If unsure, drop it.
@@ -74,7 +73,7 @@ jobs:
                 Only report high-confidence findings:
                 - code that will definitely fail, throw or compute wrong results
                 - security issues in the changed code
-                - an intended benefit or affected behavior that no test exercises
+                - an intended benefit that is not demonstrated
                 - clear violations of a rule in `AGENTS.md` or `CONTRIBUTING.md`
                   you can quote
                 Do not report style, taste, guesses or issues that existed before.
