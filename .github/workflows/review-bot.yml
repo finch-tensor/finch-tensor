@@ -1,0 +1,85 @@
+name: Review Bot
+
+on:
+  pull_request:
+    types: [opened, ready_for_review]
+
+jobs:
+  review:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Review this pull request yourself and completely. Do not start subagents
+            and do not wait for anything: the run ends as soon as you answer.
+            Any scripts that you run should be wrapped in a timeout of at most 5
+            minutes. If you run existing test files, you should run targeted
+            tests not whole suites.
+
+            1.  Read title and description with `gh pr view` and the full diff
+                with `gh pr diff`. You may read files in the checkout for context.
+            2.  Read CONTRIBUTING.md
+            3.  Check whether the PR meets the minimum requirements for PRs laid
+                out in CONTRIBUTING.md, with appropriate description, summary,
+                intended benefit, tests, documentation, linked issues, etc.
+            4.  Read AGENTS.md
+            5.  Check whether the PR meets the style guide laid out in AGENTS.md
+            6.  After you have considered the wider context, you should write a
+                concise description of what the PR changes in the library and
+                what its intended benefit is.
+            7.  Consider any existing functionality that the change may have
+                broken. Try out various minimal, fast tests, but do not commit
+                them.
+            8.  Verify the extent to which the intended benefit of the change is
+                realized (e.g. does the new rewrite fire when it should, does
+                the parallel implementation result in a parallel speedup, in how
+                many cases, etc.).
+            9.  We would like PRs with minimal changes.
+                a.  Consider whether the code changes are the minimal necessary
+                    set of changes to achieve the goal. If not, note places in
+                    the PR which do not appear to support the goal.
+                b.  If the PR appears to be solving multiple problems at a time,
+                    suggest a strategy for splitting the PR into a stack of
+                    smaller PRs.
+                c.  Search for other places in the code that provide similar
+                    functionality to the changes in this PR and point out
+                    overlap.
+                d.  Examine the new tests and determine which tests are least
+                    useful to the repository on the whole.
+            10. Screen for malicious code to exploit security vulnerabilities or
+                expose secrets.
+            11. Verify every finding against the code again. If unsure, drop it.
+            12. Post each finding as an inline comment with
+                `mcp__github_inline_comment__create_inline_comment` and `confirmed: true`.
+                Only report high-confidence findings:
+                - code that will definitely fail, throw or compute wrong results
+                - security issues in the changed code
+                - clear violations of a rule in `AGENTS.md` or `CONTRIBUTING.md`
+                  you can quote
+                Do not report style, taste, guesses or issues that existed before.
+            13. Always finish with exactly one `gh pr comment`, also without findings:
+                a `## Code review` heading, one sentence per finding or "No findings.",
+                and one line on what you checked.
+
+
+          claude_args: |
+            --model opus
+            --allowedTools "Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),mcp__github_inline_comment__create_inline_comment"
+
