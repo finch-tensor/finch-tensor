@@ -1,12 +1,14 @@
-name: Review Bot
+name: Autoreview
 
 on:
-  pull_request:
-    types: [opened, ready_for_review]
+  issue_comment:
+    types: [created]
 
 jobs:
-  review:
-    if: github.event.pull_request.draft == false
+  autoreview:
+    # Runs when a PR comment starts with "autoreview". The action itself
+    # refuses commenters without write access and PRs from forks.
+    if: github.event.issue.pull_request && startsWith(github.event.comment.body, 'autoreview')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -18,6 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: refs/pull/${{ github.event.issue.number }}/head
           fetch-depth: 1
 
       - uses: anthropics/claude-code-action@v1
@@ -25,7 +28,7 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: |
             REPO: ${{ github.repository }}
-            PR NUMBER: ${{ github.event.pull_request.number }}
+            PR NUMBER: ${{ github.event.issue.number }}
 
             Review this pull request yourself and completely. Do not start subagents
             and do not wait for anything: the run ends as soon as you answer.
@@ -48,9 +51,8 @@ jobs:
                 broken. Try out various minimal, fast tests, but do not commit
                 them.
             8.  Verify the extent to which the intended benefit of the change is
-                realized (e.g. does the new rewrite fire when it should, does
-                the parallel implementation result in a parallel speedup, in how
-                many cases, etc.).
+                realized (e.g. does the new rewrite fires when it should, does
+                the parallel implementation result in a speedup, etc.).
             9.  We would like PRs with minimal changes.
                 a.  Consider whether the code changes are the minimal necessary
                     set of changes to achieve the goal. If not, note places in
@@ -82,4 +84,3 @@ jobs:
           claude_args: |
             --model opus
             --allowedTools "Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),mcp__github_inline_comment__create_inline_comment"
-
