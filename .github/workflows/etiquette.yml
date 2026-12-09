@@ -1,0 +1,71 @@
+name: Etiquette
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  REPO: ${{ github.repository }}
+  PR: ${{ github.event.pull_request.number }}
+
+jobs:
+  size:
+    # Not a required check: a PR over the limit fails here but can still merge.
+    name: "Etiquette: size"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Diff is below 500 lines
+        run: |
+          # Lock files and tests (including reference outputs) don't count.
+          loc=$(gh api "repos/$REPO/pulls/$PR/files?per_page=100" --paginate --jq '
+            .[] | select(.filename != "pixi.lock"
+                         and (.filename | test("(^|/)tests?/|(^|/)(test_[^/]*|conftest)\\.py$") | not))
+            | .additions + .deletions' | awk '{s += $1} END {print s + 0}')
+          echo "$loc changed lines, excluding pixi.lock and tests."
+          if [ "$loc" -ge 500 ]; then
+            echo "::error::This PR changes $loc lines, excluding pixi.lock and tests. Keep PRs below 500 lines, e.g. by splitting this one into a stack of smaller PRs."
+            exit 1
+          fi
+
+  reviews:
+    # Required check: from START on, merging your Nth PR takes 2N submitted
+    # reviews of other people's PRs. Bots can't review, so their PRs skip it.
+    name: "Etiquette: reviews"
+    if: github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    env:
+      AUTHOR: ${{ github.event.pull_request.user.login }}
+      START: "2026-12-08"
+    steps:
+      - name: Author has reviewed 2 PRs per merged PR
+        run: |
+          merged=$(gh api -X GET search/issues \
+            -f q="repo:$REPO is:pr is:merged author:$AUTHOR merged:>=$START" --jq .total_count)
+
+          # Submitting a review updates a PR, so updated:>= narrows the search;
+          # the reviews API then checks when the author's reviews were submitted.
+          candidates=$(gh api -X GET search/issues --paginate \
+            -f q="repo:$REPO is:pr reviewed-by:$AUTHOR -author:$AUTHOR updated:>=$START" \
+            --jq '.items[].number')
+          reviewed=0
+          for n in $candidates; do
+            since=$(gh api "repos/$REPO/pulls/$n/reviews?per_page=100" --paginate \
+              --jq '.[] | select(.user.login == env.AUTHOR and .submitted_at >= env.START) | .id')
+            if [ -n "$since" ]; then reviewed=$((reviewed + 1)); fi
+          done
+
+          needed=$((2 * (merged + 1)))
+          echo "Since $START, $AUTHOR merged $merged PRs and reviewed $reviewed PRs; merging this one needs $needed reviews."
+          if [ "$reviewed" -lt "$needed" ]; then
+            echo "::error::Since $START, every merged PR needs 2 reviews of other people's PRs. $AUTHOR has merged $merged and reviewed $reviewed, so merging this PR needs $((needed - reviewed)) more reviews. Review open PRs, then re-run this check (or push a commit)."
+            exit 1
+          fi
