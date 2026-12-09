@@ -13,16 +13,109 @@ For those who are new to the process of contributing code, welcome! We value you
 contribution, and are excited to work with you. GitHub's [pull request guide](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/creating-a-pull-request)
 will walk you through how to file a PR.
 
-Please follow the [SciML Collaborative Practices](https://docs.sciml.ai/ColPrac/stable/)
-and [Github Collaborative Practices](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/getting-started/helping-others-review-your-changes)
-guides to help make your PR easier to review.
-
-In this repo, please use the convention <initials>/<branch-name> for pull request
-branch names, e.g. ms/scheduler-pass. This way in bash when you type your initials
-git checkout ms/ and <tab> you can see all your branches. We will use other names
+In this repo, please use the convention `<initials>/<branch-name>` for pull request
+branch names, e.g. `ms/scheduler-pass`. This way in bash when you type your initials
+`git checkout ms/` and `<tab>` you can see all your branches. We will use other names
 for special purposes.
 
-### Developer Interface
+### Issues
+
+If you find a bug or would like a new feature, you might want to consider filing a new
+issue on [GitHub](https://github.com/finch-tensor/finch-tensor/issues). Before you open
+a new issue, please make sure of the following:
+
+- This should go without saying, but make sure what you are requesting is within the
+  scope of this project.
+- The bug/feature is still present/missing on the `main` branch on GitHub.
+- A similar issue or pull request isn't already open. If one already is, it's better
+  to contribute to the discussion there.
+- The issue includes a description of the bug or feature.
+- The issue has the appropriate label.
+- For bugs, the issue includes an example that reproduces the bug or the error message
+  it produces.
+
+### Pull Requests
+
+When you open a pull request, make sure to label it and link the issue it addresses.
+Every pull request must also include:
+
+- A description of what is being contributed.
+- A declaration of whether LLMs were used to generate the code, and to what extent
+  (see [AI Usage](#ai-usage)).
+
+We recommend opening a draft pull request to solicit feedback early, before the work
+is finished. We merge a pull request only after all CI tests pass.
+
+Keep each pull request focused and easy to review:
+
+- Submit every code change through a pull request. Do not push directly to `main`.
+- Make one change per pull request, such as a single bug fix or a single feature.
+- Match the code style of the file you edit.
+- Add tests for new or fixed behavior, and update the documentation when you change
+  the public API.
+- Do not mix moving code with changing it, or large style changes with functional
+  changes. A pure move then needs no review for correctness.
+- Mark a known failing test with `pytest.mark.xfail` instead of commenting it out.
+- State in the description if the pull request contains a breaking change.
+- Do not squash commits while a review is in progress.
+- Help reviewers by commenting on your own pull request to explain non-obvious changes.
+
+### AI Usage
+
+We welcome the use of AI and LLM-assisted coding. We ask that you declare in your pull
+request whether you used LLMs to generate the code, and to what extent, for example the
+whole change, individual functions, or only the tests. For large pull requests with
+extensive LLM-assisted code, we ask that you stack pull requests: split the work into a
+sequence of smaller pull requests, each based on the branch of the previous one, so that
+maintainers can review one part at a time.
+
+### Reviewing and Merging
+
+- Every pull request needs one approval from someone other than its author.
+- A maintainer with merge rights approves, and usually merges, pull requests from
+  contributors without merge rights.
+- A maintainer with merge rights merges their own pull request after another person
+  approves it. Nobody else merges it.
+- Phrase review comments as questions, for example "Why did you change this to X?
+  Doesn't that prevent Y?"
+- Use GitHub's suggested changes for small fixes.
+- Stay engaged as a reviewer until the pull request is merged.
+
+### Releases
+
+`finch-tensor` follows [semantic versioning](https://semver.org/). Before version 1.0, a
+breaking change increments the minor version (for example 0.7.0 to 0.8.0), and any other
+change increments the patch version (for example 0.7.0 to 0.7.1). Adding a deprecation
+is not breaking, but removing a deprecated function is.
+
+We release soon after a bug fix is merged and time breaking releases with care, because
+every breaking release costs downstream users work. The following changes are not
+breaking:
+
+- Fixing behavior that contradicts the documentation or is clearly wrong.
+- Changing anything outside the public API, which consists of the names in `__all__` of
+  the top-level `__init__.py`.
+- Changing the text of an error message, or raising a non-error result where an
+  undocumented exception was raised before.
+- Changing the exact floating-point results of a computation.
+- Adding new public names.
+- Changing how objects print.
+
+If a release breaks the public API by accident, revert the breaking change, release a
+patch version, and then either reintroduce the change in a non-breaking form or release
+it as a breaking version.
+
+### Becoming a Collaborator
+
+We grant merge rights to contributors who have opened several pull requests, reviewed
+several pull requests constructively, and taken part in issue discussions. If you meet
+these criteria, ask a maintainer to add you.
+
+The pull request, review, release, and collaborator practices in this section are
+adapted from [ColPrac: Contributor's Guide on Collaborative Practices for Community
+Packages](https://docs.sciml.ai/ColPrac/stable/) by [SciML](https://sciml.ai/).
+
+## Developer Interface
 
 Finch uses [Pixi](https://pixi.prefix.dev) for development.
 
