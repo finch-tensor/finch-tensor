@@ -58,12 +58,11 @@ MLIR_PARALLEL_PIPELINE = (
     "sroa,"
     "mem2reg,"
     "convert-scf-to-openmp,"
-    "canonicalize,"
+    "finalize-memref-to-llvm,"
     "convert-scf-to-cf,"
     "convert-openmp-to-llvm,"
     "convert-cf-to-llvm,"
     "convert-arith-to-llvm,"
-    "finalize-memref-to-llvm,"
     "convert-func-to-llvm,"
     "reconcile-unrealized-casts)"
 )
