@@ -3,10 +3,12 @@ from __future__ import annotations
 import ctypes
 import json
 import logging
+import sys
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Sequence
 from ctypes.util import find_library
 from functools import lru_cache, reduce
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -55,8 +57,6 @@ MLIR_PARALLEL_PIPELINE = (
     "builtin.module("
     "expand-realloc,"
     "expand-strided-metadata,"
-    "sroa,"
-    "mem2reg,"
     "convert-scf-to-openmp,"
     "canonicalize,"
     "convert-scf-to-cf,"
@@ -172,6 +172,25 @@ class MLIRLibrary(asm.AssemblyLibrary):
         )
 
 
+def _find_openmp_library() -> str:
+    prefix = Path(sys.prefix)
+    for directory, filename in (
+        (prefix / "Library" / "bin", "libomp.dll"),
+        (prefix / "lib", "libomp.dylib"),
+        (prefix / "lib", "libomp.so"),
+        (prefix / "lib", "libomp.so.5"),
+    ):
+        library = directory / filename
+        if library.is_file():
+            return str(library)
+    library = find_library("omp") or find_library("libomp")
+    if library is None:
+        raise RuntimeError(
+            "MLIR parallel execution requires the LLVM OpenMP runtime (libomp)."
+        )
+    return library
+
+
 @lru_cache(maxsize=10_000)
 def load_mlir_engine(mlir_code: str, parallel: bool = False):
     from mlir import ir
@@ -192,12 +211,7 @@ def load_mlir_engine(mlir_code: str, parallel: bool = False):
             )
             raise
         if parallel:
-            openmp_call = find_library("omp")
-            if openmp_call is None:
-                raise RuntimeError(
-                    "MLIR parallel execution requires the LLVM OpenMP runtime (libomp)."
-                )
-            engine = ExecutionEngine(module, shared_libs=[openmp_call])
+            engine = ExecutionEngine(module, shared_libs=[_find_openmp_library()])
         else:
             engine = ExecutionEngine(module)
     return context, module, engine
