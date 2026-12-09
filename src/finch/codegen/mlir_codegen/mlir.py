@@ -55,6 +55,8 @@ MLIR_PARALLEL_PIPELINE = (
     "builtin.module("
     "expand-realloc,"
     "expand-strided-metadata,"
+    "sroa,"
+    "mem2reg,"
     "convert-scf-to-openmp,"
     "canonicalize,"
     "convert-scf-to-cf,"
