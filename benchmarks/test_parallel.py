@@ -28,7 +28,9 @@ os.environ["NUMBA_NUM_THREADS"] = "4"
 
 
 import pytest
+
 import numpy as np
+
 from finch import finch_assembly as asm
 from finch.codegen import CCompiler, MLIRCompiler, NumbaCompiler
 from finch.tests.test_parallel import build_gemv
