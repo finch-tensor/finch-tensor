@@ -5,6 +5,7 @@ import json
 import logging
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Sequence
+from ctypes.util import find_library
 from functools import lru_cache, reduce
 from typing import Any
 
@@ -26,7 +27,7 @@ from finch.algebra import (
     promote_type,
 )
 from finch.algebra.ftypes import FDType
-from finch.finch_assembly import BufferFType
+from finch.finch_assembly import BufferFType, nodes
 from finch.symbolic import CompilerMode, Context, Form, Namespace, ScopedDict
 from finch.util.logging import LOG_BACKEND_MLIR
 
@@ -43,6 +44,21 @@ MLIR_PIPELINE = (
     "expand-realloc,"
     "expand-strided-metadata,"
     "convert-scf-to-cf,"
+    "convert-cf-to-llvm,"
+    "convert-arith-to-llvm,"
+    "finalize-memref-to-llvm,"
+    "convert-func-to-llvm,"
+    "reconcile-unrealized-casts)"
+)
+
+MLIR_PARALLEL_PIPELINE = (
+    "builtin.module("
+    "expand-realloc,"
+    "expand-strided-metadata,"
+    "convert-scf-to-openmp,"
+    "canonicalize,"
+    "convert-scf-to-cf,"
+    "convert-openmp-to-llvm,"
     "convert-cf-to-llvm,"
     "convert-arith-to-llvm,"
     "finalize-memref-to-llvm,"
@@ -155,7 +171,7 @@ class MLIRLibrary(asm.AssemblyLibrary):
 
 
 @lru_cache(maxsize=10_000)
-def load_mlir_engine(mlir_code: str):
+def load_mlir_engine(mlir_code: str, parallel: bool = False):
     from mlir import ir
     from mlir.execution_engine import ExecutionEngine
     from mlir.passmanager import PassManager
@@ -163,7 +179,8 @@ def load_mlir_engine(mlir_code: str):
     context = ir.Context()
     with context:
         module = ir.Module.parse(mlir_code)
-        pm = PassManager.parse(MLIR_PIPELINE)
+        pipeline = MLIR_PARALLEL_PIPELINE if parallel else MLIR_PIPELINE
+        pm = PassManager.parse(pipeline)
         try:
             pm.run(module.operation)
         except Exception as e:
@@ -172,7 +189,15 @@ def load_mlir_engine(mlir_code: str):
                 f"\nError message: {e}"
             )
             raise
-        engine = ExecutionEngine(module)
+        if parallel:
+            openmp_call = find_library("omp")
+            if openmp_call is None:
+                raise RuntimeError(
+                    "MLIR parallel execution requires the LLVM OpenMP runtime (libomp)."
+                )
+            engine = ExecutionEngine(module, shared_libs=[openmp_call])
+        else:
+            engine = ExecutionEngine(module)
     return context, module, engine
 
 
@@ -292,7 +317,17 @@ class MLIRCompiler(MLIRForm, asm.AssemblyLoader):
             )
         mlir_code = self.ctx(prgm, mode=mode).code
         logger.debug(f"Compiling MLIR code:\n{mlir_code}")
-        context, module, engine = load_mlir_engine(mlir_code)
+        parallel = False
+        pending = [prgm]
+        while pending:
+            match pending.pop():
+                case asm.ParallelForLoop():
+                    parallel = True
+                    break
+                case nodes.AssemblyTree() as node:
+                    pending.extend(node.children)
+
+        context, module, engine = load_mlir_engine(mlir_code, parallel=parallel)
         kernels = {}
         for func in prgm.funcs:
             match func:
