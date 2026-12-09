@@ -32,9 +32,8 @@ jobs:
 
             Review this pull request yourself and completely. Do not start subagents
             and do not wait for anything: the run ends as soon as you answer.
-            Any scripts that you run should be wrapped in a timeout of at most 5
-            minutes. If you run existing test files, you should run targeted
-            tests not whole suites.
+            You cannot run code or tests: review by reading the diff and the
+            checkout.
 
             1.  Read title and description with `gh pr view` and the full diff
                 with `gh pr diff`. You may read files in the checkout for context.
@@ -48,11 +47,13 @@ jobs:
                 concise description of what the PR changes in the library and
                 what its intended benefit is.
             7.  Consider any existing functionality that the change may have
-                broken. Try out various minimal, fast tests, but do not commit
-                them.
-            8.  Verify the extent to which the intended benefit of the change is
-                realized (e.g. does the new rewrite fires when it should, does
-                the parallel implementation result in a speedup, etc.).
+                broken, and check that tests in the PR or the repository
+                exercise it.
+            8.  Check that the PR's tests demonstrate the intended benefit, not
+                only that the code runs (e.g. a test that the new rewrite fires
+                when it should and not when it shouldn't, a benchmark that shows
+                the parallel implementation's speedup). Note how much of the
+                claimed benefit the tests cover and which cases they leave out.
             9.  We would like PRs with minimal changes.
                 a.  Consider whether the code changes are the minimal necessary
                     set of changes to achieve the goal. If not, note places in
@@ -73,6 +74,7 @@ jobs:
                 Only report high-confidence findings:
                 - code that will definitely fail, throw or compute wrong results
                 - security issues in the changed code
+                - an intended benefit or affected behavior that no test exercises
                 - clear violations of a rule in `AGENTS.md` or `CONTRIBUTING.md`
                   you can quote
                 Do not report style, taste, guesses or issues that existed before.
