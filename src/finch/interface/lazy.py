@@ -79,6 +79,7 @@ from finch.tensor import (
     ReshapeMaskTensor,
     ReverseTensor,
     RollTensor,
+    ToeplitzMaskTensor,
     UpperTriangleTensor,
 )
 from finch.tensor.override_tensor import OverrideTensor
@@ -2968,6 +2969,28 @@ def einsum(prgm, *args, **kwargs):
     xp = sys.modules[__name__]
     ctx = ein.EinsumInterpreter(xp)
     return ctx(prgm, bindings)[0]
+
+
+def conv(x, f, /, *, padding: int = 0) -> LazyTensor:
+    x = defer(x)
+    f = defer(f)
+    n = f.ndim - 2
+    # The product has the axes (k, c, h..., r..., i...): the outputs h, the taps r,
+    # and the inputs i of each spatial axis. Each axis gets its own mask, which
+    # holds only where i == h + r - padding.
+    h = tuple(range(2, 2 + n))
+    r = tuple(range(2 + n, 2 + 2 * n))
+    i = tuple(range(2 + 2 * n, 2 + 3 * n))
+    prod = multiply(expand_dims(f, axis=h + i), expand_dims(x, axis=(0, *h, *r)))
+    for d in range(n):
+        in_size, kernel_size = x.shape[d + 1], f.shape[d + 2]
+        out_size = in_size + 2 * padding - kernel_size + 1
+        mask = ToeplitzMaskTensor(
+            (out_size, kernel_size, in_size), k=-padding, dtype=np.bool_
+        )
+        others = tuple(a for a in range(2 + 3 * n) if a not in (h[d], r[d], i[d]))
+        prod = multiply(prod, expand_dims(mask, axis=others))
+    return sum(prod, axis=(1, *r, *i))
 
 
 def get_lazy_tensor_stats(

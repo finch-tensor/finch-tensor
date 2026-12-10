@@ -60,6 +60,8 @@ from finch.tensor.patterns import (
     UpperTriangleTensor,
 )
 
+from .utils import conv_reference
+
 DTYPE = np.int64
 ROWS = np.intp(3)
 COLS = np.intp(3)
@@ -373,6 +375,20 @@ def test_compile_julia_pattern_interface(op, np_op, arg):
         result = ft.compute(op(ft.defer(arg)))
 
     np.testing.assert_array_equal(result.to_numpy(), np_op(arg))
+
+
+@pytest.mark.parametrize("padding", [0, 1])
+def test_compile_julia_conv(padding):
+    _requires_julia_backend()
+    from finch.autoschedule import COMPILE_JULIA
+
+    rng = np.random.default_rng(42)
+    x = rng.random((2, 7, 6))
+    f = rng.random((3, 2, 3, 3)) * (rng.random((3, 2, 3, 3)) < 0.3)
+    with with_default_scheduler(COMPILE_JULIA):
+        result = ft.conv(x, f, padding=padding)
+
+    np.testing.assert_allclose(result.to_numpy(), conv_reference(x, f, padding))
 
 
 def test_compile_julia_numeric_pattern_mask():

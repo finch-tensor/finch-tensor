@@ -3,6 +3,7 @@ from functools import wraps
 import pytest
 
 import numpy as np
+import scipy.signal
 
 from finch.autoschedule.cost_models import LoopBasis
 from finch.autoschedule.cost_models.loop_cost_models import transposed
@@ -25,6 +26,19 @@ def with_workspaces(program, *args):
     return (
         *args,
         *(arg.result_type.construct((0,) * arg.result_type.ndim) for arg in workspaces),
+    )
+
+
+def conv_reference(x, f, padding):
+    x = np.pad(x, [(0, 0)] + [(padding, padding)] * (x.ndim - 1))
+    return np.stack(
+        [
+            sum(
+                scipy.signal.correlate(x[c], f[k, c], mode="valid")
+                for c in range(f.shape[1])
+            )
+            for k in range(f.shape[0])
+        ]
     )
 
 
