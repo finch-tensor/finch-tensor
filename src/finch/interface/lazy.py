@@ -63,6 +63,7 @@ from finch.finch_logic import (
 from finch.symbolic import gensym
 from finch.tensor import (
     BufferizedNDArray,
+    ChunkMaskTensor,
     EyeTensor,
     FiberTensor,
     FiberTensorFType,
@@ -2975,22 +2976,48 @@ def conv(x, f, /, *, padding: int = 0) -> LazyTensor:
     x = defer(x)
     f = defer(f)
     n = f.ndim - 2
-    # The product has the axes (k, c, h..., r..., i...): the outputs h, the taps r,
-    # and the inputs i of each spatial axis. Each axis gets its own mask, which
-    # holds only where i == h + r - padding.
-    h = tuple(range(2, 2 + n))
-    r = tuple(range(2 + n, 2 + 2 * n))
-    i = tuple(range(2 + 2 * n, 2 + 3 * n))
-    prod = multiply(expand_dims(f, axis=h + i), expand_dims(x, axis=(0, *h, *r)))
+    b = x.ndim - n - 1
+    # The product has the axes (batch..., k, c, h..., r..., i...): the outputs h,
+    # the taps r, and the inputs i of each spatial axis. Each axis gets its own
+    # mask, which holds only where i == h + r - padding.
+    k, c = b, b + 1
+    h = tuple(range(b + 2, b + 2 + n))
+    r = tuple(range(b + 2 + n, b + 2 + 2 * n))
+    i = tuple(range(b + 2 + 2 * n, b + 2 + 3 * n))
+    prod = multiply(
+        expand_dims(f, axis=(*range(b), *h, *i)),
+        expand_dims(x, axis=(k, *h, *r)),
+    )
     for d in range(n):
-        in_size, kernel_size = x.shape[d + 1], f.shape[d + 2]
+        in_size, kernel_size = x.shape[b + 1 + d], f.shape[2 + d]
         out_size = in_size + 2 * padding - kernel_size + 1
         mask = ToeplitzMaskTensor(
             (out_size, kernel_size, in_size), k=-padding, dtype=np.bool_
         )
-        others = tuple(a for a in range(2 + 3 * n) if a not in (h[d], r[d], i[d]))
+        others = tuple(a for a in range(prod.ndim) if a not in (h[d], r[d], i[d]))
         prod = multiply(prod, expand_dims(mask, axis=others))
-    return sum(prod, axis=(1, *r, *i))
+    return sum(prod, axis=(c, *r, *i))
+
+
+def pool(x, kernel_size, /) -> LazyTensor:
+    x = defer(x)
+    n = len(kernel_size)
+    b = x.ndim - n
+    # The windows have the axes (batch..., h..., y...): the outputs h and the
+    # inputs y of each spatial axis. Each axis gets its own mask, which holds
+    # only where h == y // kernel_size.
+    h = tuple(range(b, b + n))
+    y = tuple(range(b + n, b + 2 * n))
+    values = expand_dims(x, axis=h)
+    inside = None
+    for d in range(n):
+        in_size, size = x.shape[b + d], kernel_size[d]
+        mask = ChunkMaskTensor((-(-in_size // size), in_size), b=size, dtype=np.bool_)
+        others = tuple(a for a in range(b + 2 * n) if a not in (h[d], y[d]))
+        mask = expand_dims(mask, axis=others)
+        inside = mask if inside is None else logical_and(inside, mask)
+    lowest = ffuncs.max.ftype.init_value(x.element_type)
+    return max(where(inside, values, lowest), axis=y)
 
 
 def get_lazy_tensor_stats(

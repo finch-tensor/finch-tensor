@@ -30,6 +30,8 @@ def with_workspaces(program, *args):
 
 
 def conv_reference(x, f, padding):
+    if x.ndim == f.ndim:
+        return np.stack([conv_reference(image, f, padding) for image in x])
     x = np.pad(x, [(0, 0)] + [(padding, padding)] * (x.ndim - 1))
     return np.stack(
         [
@@ -40,6 +42,18 @@ def conv_reference(x, f, padding):
             for k in range(f.shape[0])
         ]
     )
+
+
+def pool_reference(x, kernel_size):
+    spatial = x.shape[x.ndim - len(kernel_size) :]
+    # Pad each axis to whole windows with values max never picks.
+    pads = [(0, -size % k) for size, k in zip(spatial, kernel_size, strict=True)]
+    x = np.pad(x, [(0, 0)] * (x.ndim - len(spatial)) + pads, constant_values=-np.inf)
+    shape = list(x.shape[: x.ndim - len(spatial)])
+    for size, k in zip(x.shape[x.ndim - len(spatial) :], kernel_size, strict=True):
+        shape += [size // k, k]
+    axes = tuple(range(x.ndim - len(spatial) + 1, len(shape), 2))
+    return np.max(x.reshape(shape), axis=axes)
 
 
 class TransposeBasis(LoopBasis, LoopOrderedForm):

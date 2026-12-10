@@ -525,6 +525,17 @@ def test_fd_stats_aggregate_drops_reduced_indices_from_dense_properties():
     assert stats.dense_props == {frozenset({j})}
 
 
+def test_fd_stats_reorder_drops_removed_indices_from_dense_properties():
+    i, j, col = Field("i"), Field("j"), Field("col")
+    factory = FDStatsFactory()
+    stats = factory(ft.FillTensor((1, 3), 0), (i, j))
+
+    stats = factory.reorder(stats, (j,))
+
+    assert stats.dense_props == {frozenset({j})}
+    assert factory.relabel(stats, (col,)).dense_props == {frozenset({col})}
+
+
 def test_smart_formatter_passes_propagated_stats_to_tensor_ftype():
     class RecordingSmartFormatter(SmartFormatter):
         def __init__(self, loader):

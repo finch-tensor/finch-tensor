@@ -14,7 +14,7 @@ from finch.algebra import ftype
 from finch.finch_logic import MapJoin, Query, Reorder
 
 from .conftest import finch_assert_allclose, finch_assert_equal
-from .utils import conv_reference
+from .utils import conv_reference, pool_reference
 
 
 # Utility function to generate random complex numpy tensors
@@ -2481,6 +2481,8 @@ def test_creation_takes_a_dimension_of_a_shape():
         ((2, 9), (3, 2, 3)),
         ((2, 7, 6), (3, 2, 3, 3)),
         ((2, 5, 6, 4), (3, 2, 3, 2, 3)),
+        ((4, 2, 9), (3, 2, 3)),
+        ((4, 2, 7, 6), (3, 2, 3, 3)),
     ],
 )
 @pytest.mark.parametrize("padding", [0, 1])
@@ -2490,3 +2492,18 @@ def test_conv(x_shape, f_shape, padding):
     f = rng.random(f_shape) * (rng.random(f_shape) < 0.3)
     result = finch.conv(x, f, padding=padding)
     finch_assert_allclose(result, conv_reference(x, f, padding))
+
+
+@pytest.mark.parametrize(
+    "x_shape, kernel_size",
+    [
+        ((2, 3, 8), (2,)),
+        ((2, 3, 8, 6), (2, 2)),
+        ((2, 3, 7, 5), (2, 2)),
+        ((3, 9, 6), (3, 2)),
+    ],
+)
+def test_pool(x_shape, kernel_size):
+    x = np.random.default_rng(42).standard_normal(x_shape)
+    result = finch.pool(x, kernel_size)
+    finch_assert_allclose(result, pool_reference(x, kernel_size))

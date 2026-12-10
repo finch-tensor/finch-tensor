@@ -95,7 +95,12 @@ class FDStatsFactory(BaseTensorStatsFactory["FDStats"], StatsFactory["FDStats"])
 
     def reorder(self, stats: FDStats, reorder_indices: tuple[Field, ...]) -> FDStats:
         base = self.reorder_def(stats, reorder_indices)
-        return FDStats(base, stats.dense_props)
+        # A reorder can drop indices of size 1, which must leave the properties too.
+        kept_indices = frozenset(reorder_indices)
+        return FDStats(
+            base,
+            {dims & kept_indices for dims in stats.dense_props if dims & kept_indices},
+        )
 
 
 class FDStats(BaseTensorStats):
