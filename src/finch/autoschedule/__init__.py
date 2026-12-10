@@ -18,6 +18,7 @@ from finch.symbolic import PostOrderDFS, PostWalk, PreWalk
 from .capture import LogicCapture
 from .compiler import CompilerFormLowerer, LogicCompiler, NotationGenerator
 from .default_schedulers import (
+    COMPILE_C,
     COMPILE_JULIA,
     COMPILE_JULIA_GALLEY,
     COMPILE_MLIR,
@@ -54,6 +55,7 @@ from .stages import LogicEinsumLowerer, LogicNotationLowerer
 from .workspacer import DefaultLogicWorkspacer, LogicWorkspacer
 
 __all__ = [
+    "COMPILE_C",
     "COMPILE_JULIA",
     "COMPILE_JULIA_GALLEY",
     "COMPILE_MLIR",

@@ -15,6 +15,7 @@ import finch.finch_assembly as asm
 from finch import (
     DenseLevelFType,
     FiberTensorFType,
+    SparseListLevelFType,
     dense,
     element,
     ffuncs,
@@ -988,6 +989,41 @@ def test_e2e_mlir_dense_matmul(fmt_fn, dtype):
     plan = finch.matmul(wa, wb)
     result = finch.compute(plan)
     finch_assert_equal(result, a @ b)
+
+
+@mlir_backend
+@pytest.mark.usefixtures("mlir_compiler")
+def test_e2e_mlir_sparse_vector_add():
+    # The dense 1-D output's strides are set from the tuple literal (1,).
+    a = np.array([0, 2, 0, 0, 5, 0, 1, 0], dtype=np.int64)
+    b = np.array([3, 0, 0, 4, 1, 0, 0, 6], dtype=np.int64)
+    fmt = fiber_tensor(
+        sparse_list(
+            element(np.int64(0), ftype(np.int64), ftype(np.intp), NumpyBufferFType),
+            ftype(np.intp),
+        )
+    )
+    assert isinstance(fmt, FiberTensorFType)
+    lvl_t = fmt.lvl_t
+    assert isinstance(lvl_t, SparseListLevelFType)
+
+    def to_sparse(x):
+        (idx,) = np.nonzero(x)
+        return fmt.from_fields(
+            lvl_t.from_fields(
+                lvl_t.lvl_t.from_fields(x[idx]),
+                np.intp(x.shape[0]),
+                NumpyBuffer(np.array([0, len(idx)], dtype=np.intp)),
+                NumpyBuffer(idx.astype(np.intp)),
+            ),
+            x.shape,
+            np.intp(0),
+        )
+
+    aa, bb = to_sparse(a), to_sparse(b)
+
+    result = finch.compute(finch.defer(aa) + finch.defer(bb))
+    finch_assert_equal(result, a + b)
 
 
 @mlir_backend
