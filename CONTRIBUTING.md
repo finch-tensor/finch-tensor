@@ -59,6 +59,7 @@ Keep each pull request focused and easy to review:
 - State in the description if the pull request contains a breaking change.
 - Do not squash commits while a review is in progress.
 - Help reviewers by commenting on your own pull request to explain non-obvious changes.
+- You are required to review at least 2 other PRs before your PR may be merged.
 
 ### AI Usage
 
@@ -74,6 +75,7 @@ maintainers can review one part at a time.
 - A bot posts the review checklist in [.github/REVIEW_TEMPLATE.md](.github/REVIEW_TEMPLATE.md)
   on each pull request. Tick its items as you review.
 - Every pull request needs one approval from someone other than its author.
+- Someone with write access must request review from the review bot by typing "autoreview" as a comment on the PR.
 - A maintainer with merge rights approves, and usually merges, pull requests from
   contributors without merge rights.
 - A maintainer with merge rights merges their own pull request after another person
