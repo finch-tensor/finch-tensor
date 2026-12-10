@@ -109,7 +109,7 @@ subscription pays. To add `kyle-bot`, for example:
 
    ```yaml
    claude_code_oauth_token: >-
-     ${{ steps.bot.outputs.name == 'willow' && secrets.CLAUDE_CODE_OAUTH_TOKEN
+     ${{ steps.bot.outputs.name == 'willow' && secrets.CLAUDE_CODE_OAUTH_TOKEN_WILLOW
      || steps.bot.outputs.name == 'kyle' && secrets.CLAUDE_CODE_OAUTH_TOKEN_KYLE
      || '' }}
    ```

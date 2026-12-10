@@ -94,7 +94,7 @@ jobs:
           # Each bot reviews with its owner's Claude subscription. One line per
           # bot; see "Adding a review bot" in CONTRIBUTING.md.
           claude_code_oauth_token: >-
-            ${{ steps.bot.outputs.name == 'willow' && secrets.CLAUDE_CODE_OAUTH_TOKEN
+            ${{ steps.bot.outputs.name == 'willow' && secrets.CLAUDE_CODE_OAUTH_TOKEN_WILLOW
             || '' }}
           prompt: |
             REPO: ${{ github.repository }}
