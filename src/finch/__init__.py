@@ -61,6 +61,7 @@ from .algebra import (
 )
 from .array_namespace_info import __array_namespace_info__
 from .autoschedule import (
+    COMPILE_C,
     COMPILE_MLIR,
     COMPILE_NUMBA,
     INTERPRET_ASSEMBLY,
@@ -300,6 +301,7 @@ newaxis = None
 __array_api_version__ = "2024.12"
 
 __all__ = [
+    "COMPILE_C",
     "COMPILE_MLIR",
     "COMPILE_NUMBA",
     "CPU",
