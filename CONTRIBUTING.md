@@ -71,6 +71,8 @@ maintainers can review one part at a time.
 
 ### Reviewing and Merging
 
+- A bot posts the review checklist in [.github/REVIEW_TEMPLATE.md](.github/REVIEW_TEMPLATE.md)
+  on each pull request. Tick its items as you review.
 - Every pull request needs one approval from someone other than its author.
 - A maintainer with merge rights approves, and usually merges, pull requests from
   contributors without merge rights.
