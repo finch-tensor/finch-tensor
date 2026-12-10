@@ -75,7 +75,12 @@ maintainers can review one part at a time.
 - A bot posts the review checklist in [.github/REVIEW_TEMPLATE.md](.github/REVIEW_TEMPLATE.md)
   on each pull request. Tick its items as you review.
 - Every pull request needs one approval from someone other than its author.
-- Someone with write access must request review from the review bot by typing "autoreview" as a comment on the PR.
+- Someone with write access must request a review from a review bot by commenting
+  `<name>-bot review` on the PR, for example `willow-bot review`. A pull request can't
+  merge until a bot has reviewed it. The bot reviews once per comment, not on each push.
+- The review bot can't review pull requests from forks, because GitHub doesn't give
+  workflows from forks the repository's secrets. Push your branch to this repository
+  instead, or ask a maintainer to.
 - A maintainer with merge rights approves, and usually merges, pull requests from
   contributors without merge rights.
 - A maintainer with merge rights merges their own pull request after another person
@@ -84,6 +89,49 @@ maintainers can review one part at a time.
   Doesn't that prevent Y?"
 - Use GitHub's suggested changes for small fixes.
 - Stay engaged as a reviewer until the pull request is merged.
+
+#### Adding a review bot
+
+Each review bot runs the [Autoreview workflow](.github/workflows/autoreview.yml) with
+one person's Claude Pro or Max subscription, so its reviews count against that
+person's usage. Every bot posts as `claude[bot]`; the name only chooses whose
+subscription pays. To add `kyle-bot`, for example:
+
+1. Kyle installs [Claude Code](https://claude.com/claude-code) and runs
+   `claude setup-token`. It opens a browser to authorize, then prints a token that
+   starts with `sk-ant-oat01-`. Treat it like a password; if it leaks, revoke it in
+   your Claude account settings.
+2. A repository admin adds the token as the Actions secret
+   `CLAUDE_CODE_OAUTH_TOKEN_KYLE`, either under Settings → Secrets and variables →
+   Actions → New repository secret, or with `gh secret set CLAUDE_CODE_OAUTH_TOKEN_KYLE`.
+3. Add a line for the bot to `claude_code_oauth_token` in
+   [autoreview.yml](.github/workflows/autoreview.yml):
+
+   ```yaml
+   claude_code_oauth_token: >-
+     ${{ steps.bot.outputs.name == 'willow' && secrets.CLAUDE_CODE_OAUTH_TOKEN
+     || steps.bot.outputs.name == 'kyle' && secrets.CLAUDE_CODE_OAUTH_TOKEN_KYLE
+     || '' }}
+   ```
+
+4. Once that change is on `main`, comment `kyle-bot review` on a pull request.
+
+Bot names use lowercase letters and digits only. The Claude GitHub app must be
+installed on the repository, which a repository admin does once at
+<https://github.com/apps/claude>. If the repository is transferred or renamed, the
+installation doesn't carry over, so install it again.
+
+If a review fails, look for these errors in the Autoreview run log:
+
+- `Claude Code is not installed on this repository`: install the Claude GitHub app.
+- `Either ANTHROPIC_API_KEY, CLAUDE_CODE_OAUTH_TOKEN, or workload identity federation
+  is required`: the bot has no line in `autoreview.yml`, or its secret is missing or
+  misspelled.
+- `Resource not accessible by integration`: the workflow is missing the
+  `pull-requests: write` permission.
+
+This setup follows [Automate Your PR Reviews with Claude: A Complete Setup
+Guide](https://mrkivan820.medium.com/automate-your-pr-reviews-with-claude-a-complete-setup-guide-a78169ec7964).
 
 ### Releases
 

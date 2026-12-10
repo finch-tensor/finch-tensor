@@ -31,4 +31,3 @@ the tests? See CONTRIBUTING.md. -->
 
 <!-- Anything else that might be helpful to include, including any approach you
 tried and dropped, any resources consulted, anything left for a follow-up PR.-->
-

@@ -1,14 +1,49 @@
 name: Autoreview
 
 on:
+  pull_request:
+    types: [opened, synchronize, reopened]
   issue_comment:
     types: [created]
 
+env:
+  GH_TOKEN: ${{ github.token }}
+  REPO: ${{ github.repository }}
+
 jobs:
+  request:
+    # A PR comment starting with "<name>-bot review" from someone with write
+    # access re-runs the PR's latest Autoreview check, which then finds the comment.
+    if: >-
+      github.event_name == 'issue_comment'
+      && github.event.issue.pull_request
+      && contains(github.event.comment.body, '-bot review')
+      && contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      pull-requests: read
+    env:
+      PR: ${{ github.event.issue.number }}
+      BODY: ${{ github.event.comment.body }}
+    steps:
+      - name: Re-run the Autoreview check
+        run: |
+          if ! [[ $BODY =~ ^[a-z0-9]+-bot\ review ]]; then
+            echo "The comment doesn't start with \"<name>-bot review\"."
+            exit 0
+          fi
+          sha=$(gh pr view "$PR" --repo "$REPO" --json headRefOid --jq .headRefOid)
+          run=$(gh run list --repo "$REPO" --workflow autoreview.yml --event pull_request \
+            --commit "$sha" --limit 1 --json databaseId --jq '.[0].databaseId')
+          gh run rerun "$run" --repo "$REPO"
+
   autoreview:
-    # Runs when a PR comment starts with "autoreview". The action itself
-    # refuses commenters without write access and PRs from forks.
-    if: github.event.issue.pull_request && startsWith(github.event.comment.body, 'autoreview')
+    # Required check. A push only checks that the PR has a review; the re-run
+    # from a "<name>-bot review" comment reviews. Forks get no secrets, so it
+    # can't review their PRs.
+    name: Autoreview
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -17,19 +52,53 @@ jobs:
       issues: read
       actions: read
       id-token: write
+    env:
+      PR: ${{ github.event.pull_request.number }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check for an earlier review
+        if: github.run_attempt == '1'
+        run: |
+          reviewed=$(gh api "repos/$REPO/issues/$PR/comments" --paginate --jq '.[]
+            | select(.user.type == "Bot" and (.body | startswith("## Code review")))
+            | .id')
+          if [ -z "$reviewed" ]; then
+            echo "::error::Someone with write access must comment \"<name>-bot review\" on this PR, e.g. \"willow-bot review\"."
+            exit 1
+          fi
+
+      - name: Find the requested bot
+        id: bot
+        if: github.run_attempt != '1'
+        run: |
+          # The latest "<name>-bot review" comment from someone with write access.
+          name=$(gh api "repos/$REPO/issues/$PR/comments" --paginate --jq '.[]
+            | select(.author_association | IN("OWNER", "MEMBER", "COLLABORATOR"))
+            | .body | select(test("^[a-z0-9]+-bot review"))
+            | capture("^(?<name>[a-z0-9]+)-bot").name' | tail -n 1)
+          if [ -z "$name" ]; then
+            echo "::error::Comment \"<name>-bot review\" on this PR to request a review, e.g. \"willow-bot review\"."
+            exit 1
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - if: github.run_attempt != '1'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/pull/${{ github.event.issue.number }}/head
+          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 1
           persist-credentials: false
 
-      - uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+      - if: github.run_attempt != '1'
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Each bot reviews with its owner's Claude subscription. One line per
+          # bot; see "Adding a review bot" in CONTRIBUTING.md.
+          claude_code_oauth_token: >-
+            ${{ steps.bot.outputs.name == 'willow' && secrets.CLAUDE_CODE_OAUTH_TOKEN
+            || '' }}
           prompt: |
             REPO: ${{ github.repository }}
-            PR NUMBER: ${{ github.event.issue.number }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
 
             Review this pull request yourself and completely. Do not start subagents
             and do not wait for anything: the run ends as soon as you answer.
@@ -79,7 +148,7 @@ jobs:
                   you can quote
                 Do not report style, taste, guesses or issues that existed before.
             13. Always finish with exactly one `gh pr comment`, also without findings:
-                a `## Code review` heading, one sentence per finding or "No findings.",
+                a `## Code review by ${{ steps.bot.outputs.name }}-bot` heading, one sentence per finding or "No findings.",
                 and one line on what you checked.
 
 
