@@ -267,6 +267,7 @@ from .tensor import (
     ReverseTensor,
     RollTensor,
     SplitMaskTensor,
+    ToeplitzMaskTensor,
     UpperTriangleTensor,
     fiber_tensor,
 )
@@ -379,6 +380,7 @@ __all__ = [
     "TaskFType",
     "Tensor",
     "TensorFType",
+    "ToeplitzMaskTensor",
     "UniformStats",
     "UpperTriangleTensor",
     "__array_api_version__",

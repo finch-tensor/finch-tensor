@@ -56,6 +56,7 @@ from finch.tensor.patterns import (
     ReverseTensor,
     RollTensor,
     SplitMaskTensor,
+    ToeplitzMaskTensor,
     UpperTriangleTensor,
 )
 
@@ -301,6 +302,8 @@ def test_compile_julia_init_write_rejects_dynamic_fill():
         ReshapeMaskTensor((), ()),
         ReshapeMaskTensor((0, 3), (0,)),
         RollTensor((3, 0), k=2),
+        *(ToeplitzMaskTensor((4, 3, 6), k=k) for k in (-1, 0, 2)),
+        ToeplitzMaskTensor((2, 3, 3)),
     ],
 )
 def test_compile_julia_pattern_masks(mask):
