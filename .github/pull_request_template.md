@@ -2,7 +2,7 @@
 
 <!-- What does this PR change and why? Does it break anything? -->
 
-## Targets
+## Development
 
 <!-- "Closes #123" closes issue 123 on merge; repeat it on a new line for each
 issue. Write "Part of #123" if the PR only partly addresses it. -->
@@ -20,7 +20,9 @@ the tests? See CONTRIBUTING.md. -->
 
 ## Checklist
 
-- [ ] Labeled the PR and linked the issue it addresses
+- [ ] Labeled the PR
+- [ ] Linked the issue it addresses
+- [ ] Linked the milestones it addresses
 - [ ] Added tests for new or fixed behavior
 - [ ] Updated the documentation if the public API changed
 - [ ] Noted any breaking change in the description
