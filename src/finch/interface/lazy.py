@@ -10,7 +10,6 @@ from itertools import accumulate, zip_longest
 from typing import Any, overload
 
 import numpy as np
-import scipy.sparse as sps
 from numpy.lib.array_utils import normalize_axis_index, normalize_axis_tuple
 
 from finch import finch_einsum as ein
@@ -22,7 +21,6 @@ from finch.algebra import (
     FinchOperatorFType,
     FType,
     StaticFillFType,
-    Tensor,
     TensorFType,
     apply_fill,
     as_fill,
@@ -60,12 +58,10 @@ from finch.finch_logic import (
     Table,
     TensorStats,
 )
+from finch.interface.constructor import asarray
 from finch.symbolic import gensym
 from finch.tensor import (
-    BufferizedNDArray,
     EyeTensor,
-    FiberTensor,
-    FiberTensorFType,
     FillTensor,
     IndexTensor,
     LowerTriangleTensor,
@@ -150,6 +146,7 @@ class LazyTensorFType(TensorFType):
         Returns:
             A LazyTensor instance of this type.
         """
+
         raise NotImplementedError(
             f"Tensor conversion not yet implemented for {type(self).__name__}"
         )
@@ -371,161 +368,6 @@ class LazyTensor(OverrideTensor):
 
     def reshape(self, shape, /, *, copy=None):
         return reshape(self, shape, copy=copy)
-
-
-@overload
-def asarray(
-    obj: np.ndarray,
-    /,
-    *,
-    dtype=None,
-    device=None,
-    copy=None,
-    format: None = None,
-) -> BufferizedNDArray: ...
-
-
-@overload
-def asarray(
-    obj: sps.spmatrix | sps.sparray,
-    /,
-    *,
-    dtype=None,
-    device=None,
-    copy=None,
-    format: None = None,
-) -> FiberTensor: ...
-
-
-@overload
-def asarray(
-    obj: Any,
-    /,
-    *,
-    dtype=None,
-    device=None,
-    copy=None,
-    format: FiberTensorFType,
-) -> FiberTensor: ...
-
-
-@overload
-def asarray(
-    obj: np.generic | complex,
-    /,
-    *,
-    dtype=None,
-    device=None,
-    copy=None,
-    format: None = None,
-) -> Scalar: ...
-
-
-@overload
-def asarray(
-    obj: Any,
-    /,
-    *,
-    dtype=None,
-    device=None,
-    copy=None,
-    format: TensorFType | None = None,
-) -> Tensor: ...
-
-
-def asarray(
-    obj: Any,
-    /,
-    *,
-    dtype=None,
-    device=None,
-    copy=None,
-    format: TensorFType | None = None,
-) -> Tensor:
-    """
-    Convert given argument and return wrapper type instance.
-    If input argument is already array type, return unchanged.
-    https://data-apis.org/array-api/latest/API_specification/generated/array_api.asarray.html
-    """
-    explicit_device = device is not None
-    device = normalize_device(device)
-
-    if format is None:
-        if isinstance(obj, Scalar):
-            if copy is True or (explicit_device and obj.device != device):
-                return Scalar(obj.val, fill_value=obj.fill_value, device=device)
-            return obj
-        if isinstance(obj, BufferizedNDArray):
-            if copy is True:
-                return BufferizedNDArray.from_numpy(
-                    obj.to_numpy().copy(), fill_value=obj.fill_value, device=device
-                )
-            if explicit_device and obj.device != device:
-                return obj.to_device(device)
-            return obj
-        if isinstance(obj, Tensor) and copy is not True:
-            if explicit_device and obj.device != device:
-                return obj.to_device(device)
-            return obj
-        if isinstance(obj, np.ndarray):
-            if copy is True:
-                obj = obj.copy()
-            return BufferizedNDArray.from_numpy(obj, device=device)
-        if sps.issparse(obj):
-            if obj.format == "csc":  # CSC has no native Finch layout yet
-                if dtype is not None or copy is True:
-                    raise NotImplementedError(
-                        "asarray cannot honor dtype or copy for CSC input; "
-                        "convert to CSR or COO first."
-                    )
-                return obj
-            if copy is False and not (
-                obj.format in ("coo", "csr") and obj.has_canonical_format
-            ):
-                raise ValueError(
-                    "Unable to avoid copy while creating an array as requested."
-                )
-            if obj.format not in ("coo", "csr"):
-                obj = obj.asformat("coo")
-
-            if dtype is not None:
-                if copy is False:
-                    obj = obj.astype(dtype, copy=False)
-                else:
-                    obj = obj.astype(dtype, copy=True)
-            elif copy is True:
-                obj = obj.copy()
-
-            if not obj.has_canonical_format:
-                obj = obj.copy()
-                obj.sum_duplicates()
-
-            match obj.format:
-                case "csr":
-                    return FiberTensor.from_scipy_csr(obj, device=device)
-                case "coo":
-                    return FiberTensor.from_scipy_coo(obj, device=device)
-
-        if np.isscalar(obj) or obj is None:
-            if dtype is not None:
-                obj = ftype(dtype)(obj)
-            elif isinstance(obj, bool | int | float | complex):
-                obj = np.asarray(obj)[()]
-            return Scalar(obj, device=device)
-        try:
-            np_arr = np.asarray(obj)
-            if np_arr.dtype != object:
-                if dtype is not None:
-                    np_arr = np_arr.astype(np_dtype(ftype(dtype)))
-                elif copy is True:
-                    np_arr = np_arr.copy()
-                return BufferizedNDArray.from_numpy(np_arr, device=device)
-        except (TypeError, ValueError):
-            pass
-        return obj
-
-    out = format.from_numpy(obj) if isinstance(obj, np.ndarray) else format(obj)
-    return out.to_device(device) if explicit_device else out
 
 
 @overload

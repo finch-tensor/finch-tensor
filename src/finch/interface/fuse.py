@@ -70,7 +70,8 @@ from finch.finch_logic import (
 from finch.symbolic import gensym
 from finch.tensor.patterns import PatternTensor
 
-from .lazy import LazyTensor, asarray, defer
+from .constructor import asarray
+from .lazy import LazyTensor, defer
 
 
 def _deferred_pattern(arg: LazyTensor) -> PatternTensor | None:
