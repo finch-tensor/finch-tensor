@@ -3,6 +3,7 @@ from functools import wraps
 import pytest
 
 import numpy as np
+import scipy.signal
 
 from finch.autoschedule.cost_models import LoopBasis
 from finch.autoschedule.cost_models.loop_cost_models import transposed
@@ -26,6 +27,33 @@ def with_workspaces(program, *args):
         *args,
         *(arg.result_type.construct((0,) * arg.result_type.ndim) for arg in workspaces),
     )
+
+
+def conv_reference(x, f, padding):
+    if x.ndim == f.ndim:
+        return np.stack([conv_reference(image, f, padding) for image in x])
+    x = np.pad(x, [(0, 0)] + [(padding, padding)] * (x.ndim - 1))
+    return np.stack(
+        [
+            sum(
+                scipy.signal.correlate(x[c], f[k, c], mode="valid")
+                for c in range(f.shape[1])
+            )
+            for k in range(f.shape[0])
+        ]
+    )
+
+
+def pool_reference(x, kernel_size):
+    spatial = x.shape[x.ndim - len(kernel_size) :]
+    # Pad each axis to whole windows with values max never picks.
+    pads = [(0, -size % k) for size, k in zip(spatial, kernel_size, strict=True)]
+    x = np.pad(x, [(0, 0)] * (x.ndim - len(spatial)) + pads, constant_values=-np.inf)
+    shape = list(x.shape[: x.ndim - len(spatial)])
+    for size, k in zip(x.shape[x.ndim - len(spatial) :], kernel_size, strict=True):
+        shape += [size // k, k]
+    axes = tuple(range(x.ndim - len(spatial) + 1, len(shape), 2))
+    return np.max(x.reshape(shape), axis=axes)
 
 
 class TransposeBasis(LoopBasis, LoopOrderedForm):

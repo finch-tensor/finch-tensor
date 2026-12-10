@@ -49,6 +49,7 @@ from .patterns import (
     ReverseTensor,
     RollTensor,
     SplitMaskTensor,
+    ToeplitzMaskTensor,
     UpperTriangleTensor,
 )
 from .scalar import ConstantScalar, Scalar, ScalarFType
@@ -96,6 +97,7 @@ __all__ = [
     "SplitMaskTensor",
     "Temp0D",
     "Temp0DFType",
+    "ToeplitzMaskTensor",
     "UpperTriangleTensor",
     "dense",
     "element",

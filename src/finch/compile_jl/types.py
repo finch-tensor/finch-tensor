@@ -40,6 +40,7 @@ from finch.tensor.patterns import (
     ReverseTensor,
     RollTensor,
     SplitMaskTensor,
+    ToeplitzMaskTensor,
     UpperTriangleTensor,
 )
 from finch.tensor.scalar import ScalarFType
@@ -437,6 +438,11 @@ def ftype_to_jl_constructor_str(ftype: FType) -> str:
                     ctor = f"Finch.onehotmask({int(obj._index) + 1})"
                 case ParityMaskTensor():
                     ctor = f"Finch.paritymask({int(obj._parity)})"
+                case ToeplitzMaskTensor():
+                    ctor = (
+                        "Finch.toeplitz(Finch.offset(Finch.diagmask, 0, "
+                        f"{int(obj._k) - 1}), 2)"
+                    )
                 case ReshapeMaskTensor():
                     old_shape = tuple(int(dim) for dim in obj._old_shape)
                     new_shape = tuple(int(dim) for dim in obj._new_shape)
