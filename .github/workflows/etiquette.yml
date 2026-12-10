@@ -70,7 +70,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       AUTHOR: ${{ github.event.pull_request.user.login }}
-      START: "2026-12-08"
+      START: "2026-11-01"
     steps:
       - name: Author has reviewed 2 PRs per merged PR
         run: |
