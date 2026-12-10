@@ -24,3 +24,10 @@ labels: RFC
 ## Drawbacks and open questions
 
 <!-- Costs, breaking changes, and anything still undecided. -->
+
+## Checklist
+
+<!-- Text here doesn't add labels. After you open this issue, use "Labels" in
+the sidebar, then tick the box. -->
+
+- [ ] I added labels for the affected areas, e.g. `logic IR` or `c-backend`
