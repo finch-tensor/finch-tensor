@@ -2,48 +2,15 @@ name: Autoreview
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
-  issue_comment:
-    types: [created]
-
-env:
-  GH_TOKEN: ${{ github.token }}
-  REPO: ${{ github.repository }}
+    types: [opened, synchronize, reopened, labeled]
 
 jobs:
-  request:
-    # A PR comment starting with "<name>-bot review" from someone with write
-    # access re-runs the PR's latest Autoreview check, which then finds the comment.
-    if: >-
-      github.event_name == 'issue_comment'
-      && github.event.issue.pull_request
-      && contains(github.event.comment.body, '-bot review')
-      && contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-      pull-requests: read
-    env:
-      PR: ${{ github.event.issue.number }}
-      BODY: ${{ github.event.comment.body }}
-    steps:
-      - name: Re-run the Autoreview check
-        run: |
-          if ! [[ $BODY =~ ^[a-z0-9]+-bot\ review ]]; then
-            echo "The comment doesn't start with \"<name>-bot review\"."
-            exit 0
-          fi
-          sha=$(gh pr view "$PR" --repo "$REPO" --json headRefOid --jq .headRefOid)
-          run=$(gh run list --repo "$REPO" --workflow autoreview.yml --event pull_request \
-            --commit "$sha" --limit 1 --json databaseId --jq '.[0].databaseId')
-          gh run rerun "$run" --repo "$REPO"
-
   autoreview:
-    # Required check. A push only checks that the PR has a review; the re-run
-    # from a "<name>-bot review" comment reviews. Forks get no secrets, so it
-    # can't review their PRs.
+    # Required check. Applying an "autoreview(<name>)" label reviews the PR and
+    # removes the label; any other event only checks that the PR has a review.
+    # Only people with triage access or more can apply labels. Forks get no
+    # secrets, so it can't review their PRs.
     name: Autoreview
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -53,42 +20,41 @@ jobs:
       actions: read
       id-token: write
     env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
       PR: ${{ github.event.pull_request.number }}
+      LABEL: ${{ github.event.label.name }}
+      REVIEW: ${{ github.event.action == 'labeled' && startsWith(github.event.label.name, 'autoreview(') }}
     steps:
       - name: Check for an earlier review
-        if: github.run_attempt == '1'
+        if: env.REVIEW != 'true'
         run: |
           reviewed=$(gh api "repos/$REPO/issues/$PR/comments" --paginate --jq '.[]
             | select(.user.type == "Bot" and (.body | startswith("## Code review")))
             | .id')
           if [ -z "$reviewed" ]; then
-            echo "::error::Someone with write access must comment \"<name>-bot review\" on this PR, e.g. \"willow-bot review\"."
+            echo "::error::Apply an \"autoreview(<name>)\" label to this PR to request a review, e.g. \"autoreview(willow)\"."
             exit 1
           fi
 
       - name: Find the requested bot
         id: bot
-        if: github.run_attempt != '1'
+        if: env.REVIEW == 'true'
         run: |
-          # The latest "<name>-bot review" comment from someone with write access.
-          name=$(gh api "repos/$REPO/issues/$PR/comments" --paginate --jq '.[]
-            | select(.author_association | IN("OWNER", "MEMBER", "COLLABORATOR"))
-            | .body | select(test("^[a-z0-9]+-bot review"))
-            | capture("^(?<name>[a-z0-9]+)-bot").name' | tail -n 1)
-          if [ -z "$name" ]; then
-            echo "::error::Comment \"<name>-bot review\" on this PR to request a review, e.g. \"willow-bot review\"."
+          if ! [[ $LABEL =~ ^autoreview\(([a-z0-9]+)\)$ ]]; then
+            echo "::error::\"$LABEL\" isn't a review bot label. Bot names use lowercase letters and digits."
             exit 1
           fi
-          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "name=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
 
-      - if: github.run_attempt != '1'
+      - if: env.REVIEW == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 1
           persist-credentials: false
 
-      - if: github.run_attempt != '1'
+      - if: env.REVIEW == 'true'
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           # Each bot reviews with its owner's Claude subscription. One line per
@@ -148,10 +114,16 @@ jobs:
                   you can quote
                 Do not report style, taste, guesses or issues that existed before.
             13. Always finish with exactly one `gh pr comment`, also without findings:
-                a `## Code review by ${{ steps.bot.outputs.name }}-bot` heading, one sentence per finding or "No findings.",
+                a `## Code review by autoreview(${{ steps.bot.outputs.name }})` heading, one sentence per finding or "No findings.",
                 and one line on what you checked.
 
 
           claude_args: |
             --model opus
             --allowedTools "Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),mcp__github_inline_comment__create_inline_comment"
+
+      - name: Remove the label
+        # Lets someone apply it again to request another review.
+        if: always() && env.REVIEW == 'true'
+        run: |
+          gh api -X DELETE "repos/$REPO/issues/$PR/labels/$(jq -rn --arg l "$LABEL" '$l | @uri')"
