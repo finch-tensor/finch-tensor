@@ -283,34 +283,6 @@ COMPILE_C_GALLEY = LogicNormalizer(
     )
 )
 
-COMPILE_C = LogicNormalizer(
-    LogicExecutor(
-        DefaultLogicFactorizer(
-            LogicSimplify(
-                DefaultLoopOrderer(
-                    DefaultLogicWorkspacer(
-                        LogicFuseMerger(
-                            DefaultLogicFormatter(
-                                CompilerFormLowerer(
-                                    LogicCompiler(
-                                        NotationCompiler(
-                                            CCompiler(),
-                                            ctx_transforms=(
-                                                LowerPackedStructSlots(),
-                                                AssemblySimplify(),
-                                            ),
-                                        )
-                                    )
-                                )
-                            )
-                        )
-                    )
-                )
-            )
-        )
-    )
-)
-
 COMPILE_JULIA = LogicNormalizer(
     LogicExecutor(
         DefaultLogicFactorizer(
