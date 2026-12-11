@@ -9,6 +9,9 @@ import numpy as np
 import finch.interface as fl_interface
 from finch.algebra import ffuncs
 from finch.autoschedule import (
+    COMPILE_C_GALLEY,
+    COMPILE_MLIR_GALLEY,
+    COMPILE_NUMBA_GALLEY,
     INTERPRET_NOTATION_GALLEY,
     CompilerFormLowerer,
     DefaultLogicFormatter,
@@ -48,6 +51,27 @@ def test_elementwise_mul():
     )
     expected = np.array([[1.0, 2.0], [3.0, 4.0]]) * np.array([[1.0, 1.0], [1.0, 1.0]])
     assert np.allclose(np.array(out), np.array(expected))
+
+
+@pytest.mark.parametrize(
+    "scheduler",
+    [
+        pytest.param(COMPILE_NUMBA_GALLEY, id="numba"),
+        pytest.param(COMPILE_C_GALLEY, id="c", marks=pytest.mark.c_backend),
+        pytest.param(COMPILE_MLIR_GALLEY, id="mlir", marks=pytest.mark.mlir_backend),
+    ],
+)
+def test_compiled_galley_matmul(scheduler):
+    a = np.array([[2.0, 0.0, 3.0], [1.0, 3.0, -1.0], [1.0, 1.0, 8.0]])
+    b = np.array([[4.0, 1.0, 9.0], [2.0, 2.0, 4.0], [4.0, 4.0, -5.0]])
+    out = fl_interface.compute(
+        fl_interface.matmul(
+            fl_interface.defer(fl_interface.asarray(a)),
+            fl_interface.defer(fl_interface.asarray(b)),
+        ),
+        ctx=scheduler,
+    )
+    assert np.allclose(np.array(out), a @ b)
 
 
 # --- TEST 2: out = a * b + c * d via frontend ---

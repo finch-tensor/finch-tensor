@@ -60,7 +60,8 @@ default = {
     "cache_size": 10_000,
     "cache_enable": True,
     "cc": get_cc(),
-    "cflags": os.getenv("CFLAGS") or "-Og" if not is_cl_or_wrapper() else "/Og",
+    # MSVC has no /O3; /O2 is its maximum-speed level.
+    "cflags": os.getenv("CFLAGS") or ("-O3" if not is_cl_or_wrapper() else "/O2"),
     "shared_cflags": os.getenv(
         "SHARED_CFLAGS",
         "-shared -fPIC" if not is_cl_or_wrapper() else "/LD /TC",

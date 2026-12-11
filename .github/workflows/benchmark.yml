@@ -7,9 +7,20 @@ jobs:
       github.event_name != 'pull_request' ||
       (contains(github.event.pull_request.labels.*.name, 'benchmark') &&
        (github.event.action != 'labeled' || github.event.label.name == 'benchmark'))
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each environment has a pixi task of the same name. MLIR needs its own
+        # environment because its solve group is limited to an older Python.
+        # pytest keeps only the last -m, so each entry spells out its full filter.
+        include:
+          - environment: benchmark
+            markers: not slow and not mlir_backend
+          - environment: benchmark-mlir
+            markers: not slow and mlir_backend
     concurrency:
       # Cancel superseded runs on PR branches; pushes to main get a unique group
-      group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+      group: ${{ github.workflow }}-${{ matrix.environment }}-${{ github.head_ref || github.run_id }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
     permissions:
@@ -24,16 +35,13 @@ jobs:
       - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.84.2
-          environments: >-
-            benchmark
-            benchmark-mlir
+          environments: ${{ matrix.environment }}
       - name: Run benchmarks
         uses: CodSpeedHQ/action@b1f28b5eccf7cb5bfe6a2a89cb3053eb67f1150c # v5.8.0
         with:
           mode: walltime,memory
           run: |
-            pixi run benchmark -vvv -m "not slow and not mlir_backend"
-            pixi run benchmark-mlir -vvv -m "not slow and mlir_backend"
+            pixi run ${{ matrix.environment }} -vvv -m "${{ matrix.markers }}"
 
   instructions:
     name: How to run benchmarks

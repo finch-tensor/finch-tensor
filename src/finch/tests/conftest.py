@@ -16,7 +16,14 @@ from finch import (
     set_default_scheduler,
 )
 from finch.algebra import ftypes
-from finch.autoschedule import COMPILE_MLIR, COMPILE_NUMBA, INTERPRET_LOGIC
+from finch.autoschedule import (
+    COMPILE_C,
+    COMPILE_MLIR,
+    COMPILE_NUMBA,
+    INTERPRET_LOGIC,
+    LogicExecutor,
+    LogicNormalizer,
+)
 from finch.codegen import NumpyBufferFType
 from finch.finch_logic import Field
 from finch.tensor import BufferizedNDArrayFType
@@ -58,16 +65,34 @@ def interpreter_scheduler():
     set_default_scheduler(ctx=ctx)
 
 
+def _clear_kernel_cache(scheduler):
+    # Tests that read the compile log need their kernels compiled afresh, not
+    # taken from a cache an earlier test on the same worker filled.
+    match scheduler:
+        case LogicNormalizer(ctx=LogicExecutor() as executor):
+            executor.cached_kernels.clear()
+
+
 @pytest.fixture
 def numba_compiler():
     ctx = get_default_scheduler()
+    _clear_kernel_cache(COMPILE_NUMBA)
     yield set_default_scheduler(ctx=COMPILE_NUMBA)
+    set_default_scheduler(ctx=ctx)
+
+
+@pytest.fixture
+def c_compiler():
+    ctx = get_default_scheduler()
+    _clear_kernel_cache(COMPILE_C)
+    yield set_default_scheduler(ctx=COMPILE_C)
     set_default_scheduler(ctx=ctx)
 
 
 @pytest.fixture
 def mlir_compiler():
     ctx = get_default_scheduler()
+    _clear_kernel_cache(COMPILE_MLIR)
     yield set_default_scheduler(ctx=COMPILE_MLIR)
     set_default_scheduler(ctx=ctx)
 
