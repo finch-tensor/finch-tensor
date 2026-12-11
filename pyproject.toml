@@ -169,7 +169,7 @@ depends-on = [{task = "compile", environment = "benchmark"}]
 default-environment = "benchmark"
 
 [tool.pixi.feature.mlir.tasks.benchmark-mlir]
-cmd = "pytest --codspeed benchmarks/test_simple.py benchmarks/test_jit.py -k compile_mlir"
+cmd = "pytest --codspeed benchmarks/ -m mlir_backend"
 depends-on = [{task = "compile", environment = "benchmark-mlir"}]
 default-environment = "benchmark-mlir"
 

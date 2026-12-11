@@ -13,16 +13,169 @@ For those who are new to the process of contributing code, welcome! We value you
 contribution, and are excited to work with you. GitHub's [pull request guide](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/creating-a-pull-request)
 will walk you through how to file a PR.
 
-Please follow the [SciML Collaborative Practices](https://docs.sciml.ai/ColPrac/stable/)
-and [Github Collaborative Practices](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/getting-started/helping-others-review-your-changes)
-guides to help make your PR easier to review.
-
-In this repo, please use the convention <initials>/<branch-name> for pull request
-branch names, e.g. ms/scheduler-pass. This way in bash when you type your initials
-git checkout ms/ and <tab> you can see all your branches. We will use other names
+In this repo, please use the convention `<initials>/<branch-name>` for pull request
+branch names, e.g. `ms/scheduler-pass`. This way in bash when you type your initials
+`git checkout ms/` and `<tab>` you can see all your branches. We will use other names
 for special purposes.
 
-### Developer Interface
+### Issues
+
+If you find a bug or would like a new feature, you might want to consider filing a new
+issue on [GitHub](https://github.com/finch-tensor/finch-tensor/issues). Before you open
+a new issue, please make sure of the following:
+
+- This should go without saying, but make sure what you are requesting is within the
+  scope of this project.
+- The bug/feature is still present/missing on the `main` branch on GitHub.
+- A similar issue or pull request isn't already open. If one already is, it's better
+  to contribute to the discussion there.
+- The issue includes a description of the bug or feature.
+- The issue has the appropriate label.
+- For bugs, the issue includes an example that reproduces the bug or the error message
+  it produces.
+
+### Pull Requests
+
+When you open a pull request, make sure to label it and link the issue it addresses.
+Labels named `autoreview(<name>)` request a review from a bot (see
+[Reviewing and Merging](#reviewing-and-merging)); don't use them to categorize.
+Every pull request must also include:
+
+- A description of what is being contributed.
+- A declaration of whether LLMs were used to generate the code, and to what extent
+  (see [AI Usage](#ai-usage)).
+
+We recommend opening a draft pull request to solicit feedback early, before the work
+is finished. We merge a pull request only after all CI tests pass.
+
+Keep each pull request focused and easy to review:
+
+- Submit every code change through a pull request. Do not push directly to `main`.
+- Make one change per pull request, such as a single bug fix or a single feature.
+- Match the code style of the file you edit.
+- Add tests for new or fixed behavior, and update the documentation when you change
+  the public API.
+- Do not mix moving code with changing it, or large style changes with functional
+  changes. A pure move then needs no review for correctness.
+- Mark a known failing test with `pytest.mark.xfail` instead of commenting it out.
+- State in the description if the pull request contains a breaking change.
+- Do not squash commits while a review is in progress.
+- Help reviewers by commenting on your own pull request to explain non-obvious changes.
+- You are required to review at least 2 other PRs before your PR may be merged.
+
+### AI Usage
+
+We welcome the use of AI and LLM-assisted coding. We ask that you declare in your pull
+request whether you used LLMs to generate the code, and to what extent, for example the
+whole change, individual functions, or only the tests. For large pull requests with
+extensive LLM-assisted code, we ask that you stack pull requests: split the work into a
+sequence of smaller pull requests, each based on the branch of the previous one, so that
+maintainers can review one part at a time.
+
+### Reviewing and Merging
+
+- A bot posts the review checklist in [.github/REVIEW_TEMPLATE.md](.github/REVIEW_TEMPLATE.md)
+  on each pull request. Tick its items as you review.
+- Every pull request needs one approval from someone other than its author.
+- Someone with write access must request a review from a review bot by applying the
+  label `autoreview(<name>)` to the PR, for example `autoreview(willow)`. A pull request
+  can't merge until a bot has reviewed it. The bot reviews once each time the label is
+  applied, not on each push, and removes the label when it's done, so that it can be
+  applied again.
+- The review bot can't review pull requests from forks, because GitHub doesn't give
+  workflows from forks the repository's secrets. Push your branch to this repository
+  instead, or ask a maintainer to.
+- A maintainer with merge rights approves, and usually merges, pull requests from
+  contributors without merge rights.
+- A maintainer with merge rights merges their own pull request after another person
+  approves it. Nobody else merges it.
+- Phrase review comments as questions, for example "Why did you change this to X?
+  Doesn't that prevent Y?"
+- Use GitHub's suggested changes for small fixes.
+- Stay engaged as a reviewer until the pull request is merged.
+
+#### Adding a review bot
+
+Each review bot runs the [Autoreview workflow](.github/workflows/autoreview.yml) with
+one person's Claude Pro or Max subscription, so its reviews count against that
+person's usage. Every bot posts as `claude[bot]`; the name only chooses whose
+subscription pays. To add `autoreview(kyle)`, for example:
+
+1. Kyle installs [Claude Code](https://claude.com/claude-code) and runs
+   `claude setup-token`. It opens a browser to authorize, then prints a token that
+   starts with `sk-ant-oat01-`. Treat it like a password; if it leaks, revoke it in
+   your Claude account settings.
+2. A repository admin adds the token as the Actions secret
+   `CLAUDE_CODE_OAUTH_TOKEN_KYLE`, either under Settings → Secrets and variables →
+   Actions → New repository secret, or with `gh secret set CLAUDE_CODE_OAUTH_TOKEN_KYLE`.
+3. Add a line for the bot to `claude_code_oauth_token` in
+   [autoreview.yml](.github/workflows/autoreview.yml):
+
+   ```yaml
+   claude_code_oauth_token: >-
+     ${{ steps.bot.outputs.name == 'willow' && secrets.CLAUDE_CODE_OAUTH_TOKEN_WILLOW
+     || steps.bot.outputs.name == 'kyle' && secrets.CLAUDE_CODE_OAUTH_TOKEN_KYLE
+     || '' }}
+   ```
+
+4. Someone with write access creates the label `autoreview(kyle)`, either under
+   Issues → Labels → New label, or with
+   `gh label create "autoreview(kyle)" --description "Request a review from Kyle's Claude"`.
+5. Once these changes are on `main`, apply the label `autoreview(kyle)` to a pull
+   request.
+
+Bot names use lowercase letters and digits only. The Claude GitHub app must be
+installed on the repository, which a repository admin does once at
+<https://github.com/apps/claude>. If the repository is transferred or renamed, the
+installation doesn't carry over, so install it again.
+
+If a review fails, look for these errors in the Autoreview run log:
+
+- `Claude Code is not installed on this repository`: install the Claude GitHub app.
+- `Either ANTHROPIC_API_KEY, CLAUDE_CODE_OAUTH_TOKEN, or workload identity federation
+  is required`: the bot has no line in `autoreview.yml`, or its secret is missing or
+  misspelled.
+- `Resource not accessible by integration`: the workflow is missing the
+  `pull-requests: write` permission.
+
+This setup follows [Automate Your PR Reviews with Claude: A Complete Setup
+Guide](https://mrkivan820.medium.com/automate-your-pr-reviews-with-claude-a-complete-setup-guide-a78169ec7964).
+
+### Releases
+
+`finch-tensor` follows [semantic versioning](https://semver.org/). Before version 1.0, a
+breaking change increments the minor version (for example 0.7.0 to 0.8.0), and any other
+change increments the patch version (for example 0.7.0 to 0.7.1). Adding a deprecation
+is not breaking, but removing a deprecated function is.
+
+We release soon after a bug fix is merged and time breaking releases with care, because
+every breaking release costs downstream users work. The following changes are not
+breaking:
+
+- Fixing behavior that contradicts the documentation or is clearly wrong.
+- Changing anything outside the public API, which consists of the names in `__all__` of
+  the top-level `__init__.py`.
+- Changing the text of an error message, or raising a non-error result where an
+  undocumented exception was raised before.
+- Changing the exact floating-point results of a computation.
+- Adding new public names.
+- Changing how objects print.
+
+If a release breaks the public API by accident, revert the breaking change, release a
+patch version, and then either reintroduce the change in a non-breaking form or release
+it as a breaking version.
+
+### Becoming a Collaborator
+
+We grant merge rights to contributors who have opened several pull requests, reviewed
+several pull requests constructively, and taken part in issue discussions. If you meet
+these criteria, ask a maintainer to add you.
+
+The pull request, review, release, and collaborator practices in this section are
+adapted from [ColPrac: Contributor's Guide on Collaborative Practices for Community
+Packages](https://docs.sciml.ai/ColPrac/stable/) by [SciML](https://sciml.ai/).
+
+## Developer Interface
 
 Finch uses [Pixi](https://pixi.prefix.dev) for development.
 

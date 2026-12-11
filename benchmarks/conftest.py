@@ -14,7 +14,7 @@ from finch.autoschedule import (
         pytest.param(COMPILE_NUMBA_GALLEY, id="compile_numba_galley"),
         pytest.param(COMPILE_NUMBA, id="compile_numba"),
         pytest.param(COMPILE_C, id="compile_c"),
-        pytest.param(COMPILE_MLIR, id="compile_mlir"),
+        pytest.param(COMPILE_MLIR, id="compile_mlir", marks=pytest.mark.mlir_backend),
     ]
 )
 def scheduler(request):
