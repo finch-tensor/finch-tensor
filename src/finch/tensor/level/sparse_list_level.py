@@ -23,9 +23,17 @@ from .level import Level, LevelFType, SingleDimensionLevel, SingleDimensionLevel
 class SparseListLevelFType(SingleDimensionLevelFType, MutableStructFType):
     _lvl_t: LevelFType
     dimension_type: ftypes.FDTypeInteger = ftypes.intp
+    # None only as constructor input, __post_init__ defaults these to buffers
+    # of the child level's buffer factory.
+    ptr_type: Any = None
+    idx_type: Any = None
 
     def __post_init__(self):
         self.dimension_type = ftype(self.dimension_type)
+        if self.ptr_type is None:
+            self.ptr_type = self.buffer_factory(self.position_type)
+        if self.idx_type is None:
+            self.idx_type = self.buffer_factory(self.dimension_type)
 
     @property
     def struct_name(self):
@@ -91,14 +99,6 @@ class SparseListLevelFType(SingleDimensionLevelFType, MutableStructFType):
         """
         return self.lvl_t.buffer_factory
 
-    @property
-    def ptr_type(self):
-        return self.buffer_factory(self.position_type)
-
-    @property
-    def idx_type(self):
-        return self.buffer_factory(self.dimension_type)
-
     def level_cost(self, fields, stats, stats_factory, num_pos, lvl) -> float:
         pos_size = np_dtype(self.position_type).itemsize
         size_ptr = (num_pos + 1) * pos_size
@@ -155,20 +155,29 @@ class SparseListLevelFType(SingleDimensionLevelFType, MutableStructFType):
     def level_format_properties(self, n):
         return self.lvl_t.level_format_properties(n + 1)
 
-    def level_lower_dim(self, ctx, obj, r):
-        if r == 0:
-            return asm.GetAttr(obj, asm.Literal("dimension"))
-        return self.lvl_t.level_lower_dim(
-            ctx, asm.GetAttr(obj, asm.Literal("lvl")), r - 1
+    def level_default_protocols(self):
+        return (ntn.Walk(), *self.lvl_t.level_default_protocols())
+
+    def level_protocols(self):
+        return (
+            (ntn.Walk(), ntn.Gallop(), ntn.Follow(), ntn.Extrude()),
+            *self.lvl_t.level_protocols(),
         )
 
-    def level_lower_declare(self, ctx, tns, init, op, shape, pos):
+    def level_lower_dim(self, ctx, lvl, r):
+        if r == 0:
+            return asm.GetAttr(lvl, asm.Literal("dimension"))
+        return self.lvl_t.level_lower_dim(
+            ctx, asm.GetAttr(lvl, asm.Literal("lvl")), r - 1
+        )
+
+    def level_lower_declare(self, ctx, lvl, init, op, shape, pos):
         dimension = shape[0]
         if dimension.result_type != self.dimension_type:
             dimension = asm.Call(
                 asm.Literal(ffuncs.astype(self.dimension_type)), (dimension,)
             )
-        ctx.exec(asm.SetAttr(tns, asm.Literal("dimension"), dimension))
+        ctx.exec(asm.SetAttr(lvl, asm.Literal("dimension"), dimension))
         p_t = self.ptr_type.length_type
         p = asm.Variable(ctx.freshen("p"), p_t)
         stop = asm.Variable(ctx.freshen("pos_stop"), p_t)
@@ -176,18 +185,18 @@ class SparseListLevelFType(SingleDimensionLevelFType, MutableStructFType):
         zero = asm.Literal(self.position_type(0))
         expr = """finch
         stop = to_size(pos) + 1
-        resize(tns.ptr, stop)
+        resize(lvl.ptr, stop)
         for (p in 0:stop)
-            tns.ptr[p] = zero
+            lvl.ptr[p] = zero
         end
-        tns.qos_fill = zero
-        tns.qos_stop = zero
-        tns.prev_pos = zero
-        tns.frozen = false
+        lvl.qos_fill = zero
+        lvl.qos_stop = zero
+        lvl.prev_pos = zero
+        lvl.frozen = false
         """
         ctx.exec(parse_assembly(expr, locals(), position_type=p_t))
         return self.lvl_t.level_lower_declare(
-            ctx, asm.GetAttr(tns, asm.Literal("lvl")), init, op, shape[1:], zero
+            ctx, asm.GetAttr(lvl, asm.Literal("lvl")), init, op, shape[1:], zero
         )
 
     def level_lower_thaw(self, ctx, lvl, op, pos):
@@ -254,7 +263,7 @@ class SparseListLevelFType(SingleDimensionLevelFType, MutableStructFType):
             asm.GetAttr(lvl, asm.Literal("qos_fill")),
         )
 
-    def level_lower_increment(self, ctx, obj, op, val, pos):
+    def level_lower_increment(self, ctx, lvl, op, val, pos):
         raise NotImplementedError(
             "SparseListLevelFType does not support level_lower_increment."
         )
@@ -279,18 +288,16 @@ class SparseListLevelFType(SingleDimensionLevelFType, MutableStructFType):
         """
         ctx.exec(parse_assembly(expr, locals(), position_type=p_t))
 
-    def level_lower_unwrap(self, ctx, obj, pos):
+    def level_lower_unwrap(self, ctx, lvl, pos):
         raise NotImplementedError(
             "SparseListLevelFType does not support level_lower_unwrap."
         )
 
-    def level_unfurl(
-        self, ctx, fiber: ntn.Fiber, ext, mode: ntn.AccessMode, proto, pos
-    ):
+    def level_unfurl(self, ctx, lvl: ntn.Fiber, ext, mode: ntn.AccessMode, proto, pos):
         match mode:
             case ntn.Update():
-                return self.level_unfurl_update(ctx, fiber, ext, mode, proto, pos)
-        tns = fiber
+                return self.level_unfurl_update(ctx, lvl, ext, mode, proto, pos)
+        tns = lvl
         level = tns.lvl
         lvl_asm = ctx(level)
         ptr_s = asm.GetAttr(lvl_asm, asm.Literal("ptr"))
@@ -312,6 +319,17 @@ class SparseListLevelFType(SingleDimensionLevelFType, MutableStructFType):
                 for r in range(1, self.ndim)
             ),
         )
+        match proto:
+            case ntn.DefaultProtocol() | ntn.Walk():
+                step = lplt.Stepper
+            case ntn.Gallop():
+                step = lplt.Jumper
+            case ntn.Follow():
+                return self._level_unfurl_follow(ctx, lvl, pos, full)
+            case _:
+                raise NotImplementedError(
+                    f"SparseListLevelFType does not support the {proto} protocol."
+                )
         tmp_locals = locals()
 
         def thunk_preamble(ctx, idx):
@@ -402,7 +420,7 @@ class SparseListLevelFType(SingleDimensionLevelFType, MutableStructFType):
         return lplt.Thunk(
             preamble=thunk_preamble,
             body=lambda ctx, ext: lplt.Sequence(
-                head=lambda ctx, idx: lplt.Stepper(
+                head=lambda ctx, idx: step(
                     preamble=lambda ctx: asm.IfElse(
                         asm.Call(asm.L(ffuncs.lt), (q, q_stop)),
                         asm.Block((asm.Assign(i_stop, asm.Load(idx_s, q)),)),
@@ -441,7 +459,77 @@ class SparseListLevelFType(SingleDimensionLevelFType, MutableStructFType):
             ),
         )
 
+    def _level_unfurl_follow(self, ctx, fiber, pos, full):
+        lvl_asm = ctx(fiber.lvl)
+        p_t = self.position_type
+
+        def lookup(ctx, idx):
+            names = {
+                name: asm.Variable(ctx.freshen(name), p_t)
+                for name in ("q", "q_stop", "m")
+            }
+            found = asm.Variable(ctx.freshen("found"), ftypes.bool_)
+            # Bisect the fiber for the first index which is at least idx. Loads
+            # only happen in bounds, since the assembly has no short circuits.
+            code = """finch
+            q = ptr_s[pos]
+            q_stop = ptr_s[pos + 1]
+            hi = q_stop
+            while (q < hi)
+              m = hi - q
+              m = m >> 1
+              m = q + m
+              if (idx_s[m] < i)
+                q = m + 1
+              else
+                hi = m
+              end
+            end
+            found = false
+            if (q < q_stop)
+              if (idx_s[q] == i)
+                found = true
+              end
+            end
+            """
+            ctx.exec(
+                parse_assembly(
+                    code,
+                    names
+                    | {
+                        "hi": asm.Variable(ctx.freshen("hi"), p_t),
+                        "found": found,
+                        "ptr_s": asm.GetAttr(lvl_asm, asm.Literal("ptr")),
+                        "idx_s": asm.GetAttr(lvl_asm, asm.Literal("idx")),
+                        "pos": pos,
+                        "i": ctx.ctx(idx),
+                    },
+                    position_type=p_t,
+                )
+            )
+            return lplt.Switch(
+                found,
+                lplt.Run(
+                    ntn.Fiber(
+                        ntn.Child(fiber.lvl),
+                        ntn.Value(names["q"], p_t),
+                        (*fiber.idxs, idx),
+                    )
+                ),
+                lplt.Run(full),
+            )
+
+        return lplt.Lookup(lookup)
+
     def level_unfurl_update(self, ctx, fiber, ext, mode, proto, pos):
+        # A list appends each index after the last.
+        match proto:
+            case ntn.DefaultProtocol() | ntn.Extrude():
+                pass
+            case _:
+                raise NotImplementedError(
+                    f"SparseListLevelFType does not support the {proto} protocol."
+                )
         lvl = ctx(fiber.lvl)
         child = asm.GetAttr(lvl, asm.Literal("lvl"))
         p_t = self.position_type
@@ -625,7 +713,9 @@ class SparseListLevel(SingleDimensionLevel):
 
     @property
     def ftype(self) -> SparseListLevelFType:
-        return SparseListLevelFType(self.lvl.ftype, ftype(self.dimension))
+        return SparseListLevelFType(
+            self.lvl.ftype, ftype(self.dimension), ftype(self.ptr), ftype(self.idx)
+        )
 
     @property
     def val(self) -> Any:

@@ -16,7 +16,7 @@ from finch.algebra import (
     is_dynamic,
 )
 from finch.compile import looplets as lplt
-from finch.finch_assembly import BufferFType, parse_assembly
+from finch.finch_assembly import parse_assembly
 
 from .level import (
     Level,
@@ -335,11 +335,31 @@ class _SparseHashLowering:
 class SparseHashLevelFType(SingleDimensionLevelFType, MutableStructFType):
     _lvl_t: LevelFType
     dimension_type: ftypes.FDTypeInteger = ftypes.intp
+    # None only as constructor input, __post_init__ defaults these to buffers
+    # of the child level's buffer factory.
+    ptr_type: Any = None
+    tbl_ctrl_type: Any = None
+    tbl_type: Any = None
+    key_type: Any = None
+    perm_type: Any = None
+    tbl_count_type: Any = None
 
     def __post_init__(self) -> None:
         if not isinstance(self._lvl_t, LevelFType):
             raise TypeError("SparseHashLevelFType lvl_t must be a level type")
         self.dimension_type = ftype(self.dimension_type)
+        if self.ptr_type is None:
+            self.ptr_type = self.buffer_factory(self.position_type)
+        if self.tbl_ctrl_type is None:
+            self.tbl_ctrl_type = self.buffer_factory(ftypes.uint8)
+        if self.tbl_type is None:
+            self.tbl_type = self.buffer_factory(self.position_type)
+        if self.key_type is None:
+            self.key_type = self.buffer_factory(self.key_entry_type)
+        if self.perm_type is None:
+            self.perm_type = self.buffer_factory(self.position_type)
+        if self.tbl_count_type is None:
+            self.tbl_count_type = self.buffer_factory(ftypes.intp)
 
     @property
     def struct_name(self) -> str:
@@ -395,34 +415,10 @@ class SparseHashLevelFType(SingleDimensionLevelFType, MutableStructFType):
         return self.lvl_t.buffer_factory
 
     @property
-    def ptr_type(self) -> BufferFType:
-        return self.buffer_factory(self.position_type)
-
-    @property
-    def tbl_ctrl_type(self) -> FType:
-        return self.buffer_factory(ftypes.uint8)
-
-    @property
     def key_entry_type(self) -> TupleFType:
         return TupleFType.from_tuple(
             (self.position_type, self.dimension_type, ftypes.uint8)
         )
-
-    @property
-    def tbl_type(self) -> FType:
-        return self.buffer_factory(self.position_type)
-
-    @property
-    def key_type(self) -> FType:
-        return self.buffer_factory(self.key_entry_type)
-
-    @property
-    def perm_type(self) -> FType:
-        return self.buffer_factory(self.position_type)
-
-    @property
-    def tbl_count_type(self) -> FType:
-        return self.buffer_factory(ftypes.intp)
 
     @property
     def lvl_t(self) -> LevelFType:
@@ -450,6 +446,15 @@ class SparseHashLevelFType(SingleDimensionLevelFType, MutableStructFType):
     def level_format_properties(self, n):
         return self.lvl_t.level_format_properties(n + 1)
 
+    def level_default_protocols(self):
+        return (ntn.Walk(), *self.lvl_t.level_default_protocols())
+
+    def level_protocols(self):
+        return (
+            (ntn.Walk(), ntn.Gallop(), ntn.Follow(), ntn.Extrude(), ntn.Laminate()),
+            *self.lvl_t.level_protocols(),
+        )
+
     def construct(self, shape: tuple[Any, ...], *, pos: int) -> "SparseHashLevel":
         lvl = self.lvl_t.construct(shape=shape[1:], pos=0)
         return SparseHashLevel(
@@ -468,15 +473,15 @@ class SparseHashLevelFType(SingleDimensionLevelFType, MutableStructFType):
             f"Level conversion not yet implemented for {type(self).__name__}"
         )
 
-    def level_lower_dim(self, ctx, obj, r):
+    def level_lower_dim(self, ctx, lvl, r):
         if r == 0:
-            return asm.GetAttr(obj, asm.Literal("dimension"))
+            return asm.GetAttr(lvl, asm.Literal("dimension"))
         return self.lvl_t.level_lower_dim(
-            ctx, asm.GetAttr(obj, asm.Literal("lvl")), r - 1
+            ctx, asm.GetAttr(lvl, asm.Literal("lvl")), r - 1
         )
 
-    def level_lower_declare(self, ctx, tns, init, op, shape, pos):
-        hl = _SparseHashLowering(self, ctx, tns)
+    def level_lower_declare(self, ctx, lvl, init, op, shape, pos):
+        hl = _SparseHashLowering(self, ctx, lvl)
         r, h, q, k = hl.var("r"), hl.var("h"), hl.var("q"), hl.key_var()
         hashing, x = hl.record_hash(k)
         parts, base, off, mask, _ = hl.slot_parts(x)
@@ -550,10 +555,10 @@ class SparseHashLevelFType(SingleDimensionLevelFType, MutableStructFType):
             dimension = asm.Call(
                 asm.Literal(ffuncs.astype(self.dimension_type)), (dimension,)
             )
-        ctx.exec(asm.SetAttr(tns, asm.Literal("dimension"), dimension))
+        ctx.exec(asm.SetAttr(lvl, asm.Literal("dimension"), dimension))
         return self.lvl_t.level_lower_declare(
             ctx,
-            asm.GetAttr(tns, asm.Literal("lvl")),
+            asm.GetAttr(lvl, asm.Literal("lvl")),
             init,
             op,
             shape[1:],
@@ -772,38 +777,47 @@ class SparseHashLevelFType(SingleDimensionLevelFType, MutableStructFType):
             )
         )
 
-    def level_lower_increment(self, ctx, obj, op, val, pos):
+    def level_lower_increment(self, ctx, lvl, op, val, pos):
         raise NotImplementedError(
             "SparseHashLevelFType does not support level_lower_increment."
         )
 
-    def level_lower_unwrap(self, ctx, obj, pos):
+    def level_lower_unwrap(self, ctx, lvl, pos):
         raise NotImplementedError(
             "SparseHashLevelFType does not support level_lower_unwrap."
         )
 
-    def level_unfurl(
-        self, ctx, fiber: ntn.Fiber, ext, mode: ntn.AccessMode, proto, pos
-    ):
+    def level_unfurl(self, ctx, lvl: ntn.Fiber, ext, mode: ntn.AccessMode, proto, pos):
         match mode:
             case ntn.Update():
-                return self.level_unfurl_update(ctx, fiber, ext, mode, proto, pos)
-        level = fiber.lvl
-        lvl = ctx(level)
-        hl = _SparseHashLowering(self, ctx, lvl)
+                return self.level_unfurl_update(ctx, lvl, ext, mode, proto, pos)
+        level = lvl.lvl
+        lvl_o = ctx(level)
+        hl = _SparseHashLowering(self, ctx, lvl_o)
         p_t, d_t = self.position_type, self.dimension_type
         fill = (
-            ntn.Value(self.lower_fill(lvl), self.element_type)
+            ntn.Value(self.lower_fill(lvl_o), self.element_type)
             if is_dynamic(self.fill_type)
             else ntn.Literal(self.fill_type.value)
         )
         full = ntn.Full(
             fill,
             tuple(
-                ntn.Value(self.level_lower_dim(ctx, lvl, r), self.shape_type[r])
+                ntn.Value(self.level_lower_dim(ctx, lvl_o, r), self.shape_type[r])
                 for r in range(1, self.ndim)
             ),
         )
+        match proto:
+            case ntn.DefaultProtocol() | ntn.Walk():
+                step = lplt.Stepper
+            case ntn.Gallop():
+                step = lplt.Jumper
+            case ntn.Follow():
+                return self._level_unfurl_follow(ctx, lvl, pos, full)
+            case _:
+                raise NotImplementedError(
+                    f"SparseHashLevelFType does not support the {proto} protocol."
+                )
         bindings = {
             "r": hl.var("r"),
             "r_stop": hl.var("r_stop"),
@@ -863,13 +877,13 @@ class SparseHashLevelFType(SingleDimensionLevelFType, MutableStructFType):
             pos_2 = asm.Variable(ctx.freshen(idx, f"_pos_{self.ndim - 1}"), p_t)
             ctx.exec(asm.Assign(pos_2, hl.expr("perm[r]", r=r)))
             return lplt.Run(
-                ntn.Fiber(ntn.Child(level), ntn.Value(pos_2, p_t), (*fiber.idxs, idx))
+                ntn.Fiber(ntn.Child(level), ntn.Value(pos_2, p_t), (*lvl.idxs, idx))
             )
 
         return lplt.Thunk(
             preamble=thunk_preamble,
             body=lambda ctx, ext: lplt.Sequence(
-                head=lambda ctx, idx: lplt.Stepper(
+                head=lambda ctx, idx: step(
                     preamble=stepper_preamble,
                     stop=lambda ctx: ntn.Variable(i_stop.name, d_t),
                     chunk=lplt.Sequence(
@@ -887,6 +901,69 @@ class SparseHashLevelFType(SingleDimensionLevelFType, MutableStructFType):
                 tail=lambda ctx, idx: lplt.Run(full),
             ),
         )
+
+    def _level_unfurl_follow(self, ctx, fiber, pos, full):
+        lvl = ctx(fiber.lvl)
+        p_t, d_t = self.position_type, self.dimension_type
+
+        def lookup(ctx, idx):
+            hl = _SparseHashLowering(self, ctx, lvl)
+            p, i, q = hl.var("p", p_t), hl.var("i", d_t), hl.var("q", p_t)
+            found = hl.var("found", ftypes.bool_)
+            hashing, x = hl.key_hash(p, i)
+            finding, h, _ = hl.find(p, i, x)
+            # A table without slots holds no keys, and can't be probed.
+            ctx.exec(
+                asm.Block(
+                    (
+                        *hl.parse(
+                            """
+                            p = to_pos(pos)
+                            i = to_idx(idx)
+                            found = false
+                            q = zero_pos
+                            """,
+                            p=p,
+                            i=i,
+                            q=q,
+                            found=found,
+                            pos=pos,
+                            idx=ctx.ctx(idx),
+                        ),
+                        asm.If(
+                            hl.expr("n_ctrl > 0"),
+                            asm.Block(
+                                (
+                                    *hashing,
+                                    *finding,
+                                    *hl.parse(
+                                        """
+                                        if (tbl_ctrl[h] != EMPTY)
+                                            found = true
+                                            q = tbl[h]
+                                        end
+                                        """,
+                                        h=h,
+                                        q=q,
+                                        found=found,
+                                    ),
+                                )
+                            ),
+                        ),
+                    )
+                )
+            )
+            return lplt.Switch(
+                found,
+                lplt.Run(
+                    ntn.Fiber(
+                        ntn.Child(fiber.lvl), ntn.Value(q, p_t), (*fiber.idxs, idx)
+                    )
+                ),
+                lplt.Run(full),
+            )
+
+        return lplt.Lookup(lookup)
 
     def _lower_scansearch(self, hl, bindings, x):
         """
@@ -935,6 +1012,13 @@ class SparseHashLevelFType(SingleDimensionLevelFType, MutableStructFType):
         )
 
     def level_unfurl_update(self, ctx, fiber, ext, mode, proto, pos):
+        match proto:
+            case ntn.DefaultProtocol() | ntn.Extrude() | ntn.Laminate():
+                pass
+            case _:
+                raise NotImplementedError(
+                    f"SparseHashLevelFType does not support the {proto} protocol."
+                )
         lvl = ctx(fiber.lvl)
         child = asm.GetAttr(lvl, asm.Literal("lvl"))
         p_t, d_t = self.position_type, self.dimension_type
@@ -1283,10 +1367,16 @@ class SparseHashLevel(SingleDimensionLevel):
 
     @property
     def ftype(self) -> SparseHashLevelFType:
-        return SparseHashLevelFType(
+        return SparseHashLevelFType(  # type: ignore[abstract]
             self.lvl.ftype,
             ftype(self.dimension),
-        )  # type: ignore[abstract]
+            ftype(self.ptr),
+            ftype(self.tbl_ctrl),
+            ftype(self.tbl),
+            ftype(self.key),
+            ftype(self.perm),
+            ftype(self.tbl_count),
+        )
 
     @property
     def val(self) -> Any:

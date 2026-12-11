@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Self, TypeVar
 
 from finch import finch_assembly as asm
+from finch import finch_notation as ntn
 from finch.algebra import (
     AbstractFill,
     AbstractFillFType,
@@ -45,6 +46,15 @@ class LevelFType(FType, ABC):
         # Level ftypes are dataclasses with a `_lvl_t` child field; non-
         # dataclass levels must override.
         return replace(self, _lvl_t=self.lvl_t.with_fill(fill_type))  # type: ignore[type-var]
+
+    @property
+    def supports_reassembly(self) -> bool:
+        """
+        Whether assembling previously assembled positions resets them to the
+        fill, and declaring the level does nothing else. A parent may then reset
+        only the positions it wrote instead of declaring the level again.
+        """
+        return False
 
     def lower_fill(self, lvl_expr):
         """Assembly expression reading the runtime fill from the leaf level's
@@ -146,21 +156,21 @@ class LevelFType(FType, ABC):
         ...
 
     @abstractmethod
-    def level_lower_unwrap(self, ctx, obj, pos):
+    def level_lower_unwrap(self, ctx, lvl, pos):
         """
         Emit code to return the unwrapped scalar at position `pos` in the level.
         """
         ...
 
     @abstractmethod
-    def level_lower_increment(self, ctx, obj, op, val, pos):
+    def level_lower_increment(self, ctx, lvl, op, val, pos):
         """
         Emit code to increment position `pos` in the level.
         """
         ...
 
     @abstractmethod
-    def level_lower_declare(self, ctx, tns, init, op, shape, pos):
+    def level_lower_declare(self, ctx, lvl, init, op, shape, pos):
         """
         Emit code to lower a declare of `pos` previously assembled positions in
         the level.
@@ -168,7 +178,7 @@ class LevelFType(FType, ABC):
         ...
 
     @abstractmethod
-    def level_lower_dim(self, ctx, obj, r):
+    def level_lower_dim(self, ctx, lvl, r):
         """
         Emit code to return the size of dimension `r` of the subtensors in the level.
         """
@@ -191,6 +201,20 @@ class LevelFType(FType, ABC):
         this dimension constrains dimensions further inside the fiber tree.
         """
         ...
+
+    def level_default_protocols(self) -> tuple[ntn.Protocol, ...]:
+        """
+        The protocol which a loop reads each dimension of the fibers in the
+        structure with, when the access gives none.
+        """
+        return (ntn.DefaultProtocol(),) * self.ndim
+
+    def level_protocols(self) -> tuple[tuple[ntn.Protocol, ...], ...]:
+        """
+        The protocols which a loop can read or write each dimension of the
+        fibers in the structure with.
+        """
+        return ((ntn.DefaultProtocol(),),) * self.ndim
 
 
 LT = TypeVar("LT", bound=LevelFType)

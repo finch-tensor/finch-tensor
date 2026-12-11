@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from typing import Any
 
+from finch import finch_notation as ntn
 from finch.algebra import (
     AbstractFill,
     FType,
@@ -9,6 +10,7 @@ from finch.algebra import (
     ftype,
     ftypes,
 )
+from finch.finch_assembly import BufferFType
 
 from .level import Level, LevelFType, MultiDimensionLevel, MultiDimensionLevelFType
 
@@ -18,7 +20,7 @@ class SparseCOOLevelFType(ImmutableStructFType, MultiDimensionLevelFType):
         self,
         lvl_type: LevelFType,
         dimension_ftype: TupleFType,
-        ptr_type: FType,
+        ptr_type: BufferFType,
         idx_type: FType,
         tbl_type: FType,
     ) -> None:
@@ -26,8 +28,8 @@ class SparseCOOLevelFType(ImmutableStructFType, MultiDimensionLevelFType):
             raise TypeError("SparseCOOLevelFType lvl_type must be a level type")
         if not isinstance(dimension_ftype, TupleFType):
             raise TypeError("SparseCOOLevelFType dimension_ftype must be a tuple type")
-        if not isinstance(ptr_type, FType):
-            raise TypeError("SparseCOOLevelFType ptr_type must be an ftype")
+        if not isinstance(ptr_type, BufferFType):
+            raise TypeError("SparseCOOLevelFType ptr_type must be a buffer type")
         if not isinstance(idx_type, FType):
             raise TypeError("SparseCOOLevelFType idx_type must be an ftype")
         if not isinstance(tbl_type, TupleFType):
@@ -125,6 +127,12 @@ class SparseCOOLevelFType(ImmutableStructFType, MultiDimensionLevelFType):
     def level_format_properties(self, n):
         return self.lvl_t.level_format_properties(n)
 
+    def level_default_protocols(self):
+        return (ntn.Walk(),) * self.coo_ndim + self.lvl_t.level_default_protocols()
+
+    def level_protocols(self):
+        return ((ntn.Walk(),),) * self.coo_ndim + self.lvl_t.level_protocols()
+
     def construct(self, shape: tuple[Any, ...], *, pos: int) -> "SparseCOOLevel":
         if len(shape) < self.coo_ndim:
             raise ValueError(
@@ -144,13 +152,13 @@ class SparseCOOLevelFType(ImmutableStructFType, MultiDimensionLevelFType):
         )
 
     def __call__(
-        self, lvl, shape=None, ptr=None, idx=None, tbl=None
+        self, val, shape=None, ptr=None, idx=None, tbl=None
     ) -> "SparseCOOLevel":
         if shape is None:
             raise ValueError("SparseCOOLevel requires a COO shape")
         if tbl is None:
             tbl = idx
-        return SparseCOOLevel(lvl, shape, ptr, tbl)
+        return SparseCOOLevel(val, shape, ptr, tbl)
 
     def from_fields(self, lvl, coo_shape, ptr, idx, tbl=None) -> "SparseCOOLevel":
         if tbl is None:
@@ -163,10 +171,10 @@ class SparseCOOLevelFType(ImmutableStructFType, MultiDimensionLevelFType):
     def level_asm_repack(self, ctx, lvl_fields):
         raise NotImplementedError("SparseCOOLevelFType lowering is not implemented.")
 
-    def level_lower_dim(self, ctx, obj, r):
+    def level_lower_dim(self, ctx, lvl, r):
         raise NotImplementedError("SparseCOOLevelFType lowering is not implemented.")
 
-    def level_lower_declare(self, ctx, tns, init, op, shape, pos):
+    def level_lower_declare(self, ctx, lvl, init, op, shape, pos):
         raise NotImplementedError("SparseCOOLevelFType lowering is not implemented.")
 
     def level_lower_freeze(self, ctx, lvl, op, pos):
@@ -175,10 +183,10 @@ class SparseCOOLevelFType(ImmutableStructFType, MultiDimensionLevelFType):
     def level_lower_thaw(self, ctx, lvl, op, pos):
         raise NotImplementedError("SparseCOOLevelFType lowering is not implemented.")
 
-    def level_lower_increment(self, ctx, obj, op, val, pos):
+    def level_lower_increment(self, ctx, lvl, op, val, pos):
         raise NotImplementedError("SparseCOOLevelFType lowering is not implemented.")
 
-    def level_lower_unwrap(self, ctx, obj, pos):
+    def level_lower_unwrap(self, ctx, lvl, pos):
         raise NotImplementedError("SparseCOOLevelFType lowering is not implemented.")
 
     def level_unfurl(self, ctx, lvl, ext, mode, proto, pos):

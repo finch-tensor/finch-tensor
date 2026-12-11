@@ -30,7 +30,7 @@ class FType(ABC):
     def __hash__(self) -> builtins.int: ...
 
     @abstractmethod
-    def __call__(self, val: Any) -> Any:
+    def __call__(self, val: Any, /) -> Any:
         """
         Perform type conversion or construction with the given value.
 
@@ -328,7 +328,7 @@ class _FDTypeBuiltinFloat(FDTypeNumericBuiltin, FDTypeFloat, FDTypeReal):
         """
         The finfo object for this float type.
         """
-        return _finfo(self, np.float64.finfo)  # ty: ignore[unresolved-attribute]
+        return _finfo(self, np.float64.finfo)  # ty: ignore[missing-attribute]
 
     @property
     def type_min(self):
@@ -352,7 +352,7 @@ class _FDTypeBuiltinComplex(FDTypeNumericBuiltin, FDTypeFloat, FDTypeComplex):
 
     @property
     def finfo(self):
-        return _finfo(self, np.float64.finfo)  # ty: ignore[unresolved-attribute]
+        return _finfo(self, np.float64.finfo)  # ty: ignore[missing-attribute]
 
     @property
     def type_min(self):
@@ -1087,7 +1087,9 @@ def ftype(x: Any) -> FType:
                 [(fieldname, ftype(getattr(x, fieldname))) for fieldname in T._fields],
             )
         return TupleFType.from_tuple(tuple(ftype(elem) for elem in x))
-    raise NotImplementedError
+    raise NotImplementedError(
+        f"finch.ftype cannot be constructed from instance of: {type(x)}"
+    )
 
 
 def np_dtype(dtype: FType) -> np.dtype:

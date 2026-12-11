@@ -9,6 +9,7 @@ from collections import namedtuple
 from collections.abc import Iterable
 from functools import lru_cache
 from pathlib import Path
+from textwrap import dedent
 from typing import Any
 
 import numpy as np
@@ -282,10 +283,6 @@ def c_function_name(op: FType, ctx: Any, *args: Any) -> str:
             return "*"
         case ffuncs._SubFType():
             return "-"
-        case ffuncs._TrueDivFType() | ffuncs._FloorDivFType():
-            return "/"
-        case ffuncs._ModFType():
-            return "%"
         case ffuncs._LShiftFType():
             return "<<"
         case ffuncs._RShiftFType():
@@ -434,6 +431,8 @@ def c_function_call(op: asm.AssemblyExpression, ctx: Any, *args: Any) -> str:
         case ffuncs._WhereFType():
             cond, x, y = args
             return f"({ctx(cond)} ? {ctx(x)} : {ctx(y)})"
+        case ffuncs._TrueDivFType() | ffuncs._FloorDivFType() | ffuncs._ModFType():
+            return c_division(ctx, op_type, *args)
         case ffuncs._MinFType() | ffuncs._MaxFType():
             # Like np.minimum and np.maximum, a NaN argument wins. Only a NaN
             # on the left needs a check, since comparisons with NaN are false.
@@ -463,9 +462,6 @@ def c_function_call(op: asm.AssemblyExpression, ctx: Any, *args: Any) -> str:
             return c_nary_function_call(c_symbol, ctx, *args)
         case (
             ffuncs._SubFType()
-            | ffuncs._TrueDivFType()
-            | ffuncs._FloorDivFType()
-            | ffuncs._ModFType()
             | ffuncs._LShiftFType()
             | ffuncs._RShiftFType()
             | ffuncs._EqFType()
@@ -479,12 +475,69 @@ def c_function_call(op: asm.AssemblyExpression, ctx: Any, *args: Any) -> str:
         case ffuncs._NotFType() | ffuncs._InvertFType():
             return c_unary_function_call(c_symbol, ctx, *args)
         case ffuncs._PowFType():
+            ctx.add_header("#include <math.h>")
             a, b = args
             return f"{c_symbol}({ctx(a)}, {ctx(b)})"
         case COperator():
             return op_type.c_function_call(op, ctx, *args)
         case _:
             raise TypeError(f"{op} has no C representation.")
+
+
+def c_division(
+    ctx: Any, op_type: ffuncs.BinaryFinchOperatorFType, a: Any, b: Any
+) -> str:
+    """
+    truediv, floordiv and mod like numpy: c's `/` and `%` truncate ints toward
+    zero, `/` on two ints isn't a true division and `%` doesn't take floats.
+    """
+    result_type = op_type.return_type(a.result_type, b.result_type)
+    type_code = ctx.ctype_name(c_type(result_type))
+    x, y = (f"(({type_code}){ctx(ctx.cache('div', arg))})" for arg in (a, b))
+    if algebra.isdtype(result_type, "real floating"):
+        ctx.add_header("#include <math.h>")
+        match op_type:
+            case ffuncs._TrueDivFType():
+                return f"({x} / {y})"
+            case ffuncs._FloorDivFType():
+                return f"(({type_code})floor({x} / {y}))"
+        ctx.add_header(c_float_mod(type_code))
+        return f"finch_mod_{type_code}({x}, {y})"
+    match op_type:
+        case ffuncs._TrueDivFType() | ffuncs._FloorDivFType():
+            symbol = "/"
+        case _:
+            symbol = "%"
+    if not algebra.isdtype(result_type, "signed integer"):
+        return f"({x} {symbol} {y})"
+    # round toward negative infinity, so the remainder has the sign of the divisor
+    rem = ctx.freshen("rem")
+    ctx.exec(f"{ctx.feed}{type_code} {rem} = {x} % {y};")
+    floored = f"({rem} != 0 && (({rem} < 0) != ({y} < 0)))"
+    if symbol == "/":
+        return f"({x} / {y} - {floored})"
+    return f"({rem} + ({floored} ? {y} : 0))"
+
+
+def c_float_mod(type_code: str) -> str:
+    """The remainder half of numpy's `npy_divmod`, for one C float type."""
+    t = type_code
+    f = {"float": "f", "double": ""}[t]
+    return dedent(
+        f"""
+        static inline {t} finch_mod_{t}({t} a, {t} b) {{
+            {t} mod = fmod{f}(a, b);
+            if (mod) {{
+                if (isless(b, ({t})0) != isless(mod, ({t})0)) {{
+                    mod += b;
+                }}
+            }} else {{
+                mod = copysign{f}(0, b);
+            }}
+            return mod;
+        }}
+        """
+    )
 
 
 def c_literal(ctx: Any, val: Any) -> str:
@@ -1156,7 +1209,7 @@ class CUnpackableFType(ABC):
 def c_getattr(fmt: FType, ctx, obj, attr):
     match fmt:
         case _ if hasattr(fmt, "c_getattr"):
-            return fmt.c_getattr(ctx, obj, attr)  # ty: ignore[call-non-callable]
+            return fmt.c_getattr(ctx, obj, attr)  # ty: ignore[not-callable]
         case MutableStructFType():
             return f"{obj}->{attr}"
         case ImmutableStructFType() | TupleFType():
@@ -1168,7 +1221,7 @@ def c_getattr(fmt: FType, ctx, obj, attr):
 def c_setattr(fmt: FType, ctx, obj, attr, val):
     match fmt:
         case _ if hasattr(fmt, "c_setattr"):
-            return fmt.c_setattr(ctx, obj, attr, val)  # ty: ignore[call-non-callable]
+            return fmt.c_setattr(ctx, obj, attr, val)  # ty: ignore[not-callable]
         case MutableStructFType():
             return struct_mutable_setattr(fmt, ctx, obj, attr, val)
         case _:
@@ -1200,15 +1253,15 @@ class CArgumentFType(ABC):
         ...
 
     @abstractmethod
-    def deserialize_from_c(self, obj, res):
+    def deserialize_from_c(self, obj, c_buffer):
         """
-        Update this `obj` based on how the c call modified `res`, the result
+        Update this `obj` based on how the c call modified `c_buffer`, the result
         of `serialize_to_c`.
         """
         ...
 
     @abstractmethod
-    def construct_from_c(self, res):
+    def construct_from_c(self, c_buffer):
         """
         Construct a new object based on the return value from c
         """
@@ -1359,28 +1412,28 @@ class CBufferFType(BufferFType, CArgumentFType, ABC):
     """
 
     @abstractmethod
-    def c_length(self, ctx, buffer):
+    def c_length(self, ctx, buf):
+        """
+        Return C code which gets the length of a named buffer.
+        """
+        ...
+
+    @abstractmethod
+    def c_load(self, ctx, buf, idx):
         """
         Return C code which loads a named buffer at the given index.
         """
         ...
 
     @abstractmethod
-    def c_load(self, ctx, buffer, index):
-        """
-        Return C code which loads a named buffer at the given index.
-        """
-        ...
-
-    @abstractmethod
-    def c_store(self, ctx, buffer, index, value):
+    def c_store(self, ctx, buf, idx, val):
         """
         Return C code which stores a named buffer to the given index.
         """
         ...
 
     @abstractmethod
-    def c_resize(self, ctx, buffer, new_length):
+    def c_resize(self, ctx, buf, new_len):
         """
         Return C code which resizes a named buffer to the given length.
         """

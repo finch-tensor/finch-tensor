@@ -7,7 +7,7 @@ from finch import finch_assembly as asm
 from finch import finch_notation as ntn
 from finch.algebra import FType, MutableStructFType, ffuncs, ftype, ftypes, is_dynamic
 from finch.compile import looplets as lplt
-from finch.finch_assembly import BufferFType, parse_assembly
+from finch.finch_assembly import parse_assembly
 
 from .level import (
     Level,
@@ -26,11 +26,22 @@ _UNSET = -1
 class SparseByteMapLevelFType(SingleDimensionLevelFType, MutableStructFType):
     _lvl_t: LevelFType
     dimension_type: ftypes.FDTypeInteger = ftypes.intp
+    # None only as constructor input, __post_init__ defaults these to buffers
+    # of the child level's buffer factory.
+    ptr_type: Any = None
+    tbl_type: Any = None
+    srt_type: Any = None
 
     def __post_init__(self) -> None:
         if not isinstance(self._lvl_t, LevelFType):
             raise TypeError("SparseByteMapLevelFType lvl_t must be a level type")
         self.dimension_type = ftype(self.dimension_type)
+        if self.ptr_type is None:
+            self.ptr_type = self.buffer_factory(self.position_type)
+        if self.tbl_type is None:
+            self.tbl_type = self.buffer_factory(ftypes.bool_)
+        if self.srt_type is None:
+            self.srt_type = self.buffer_factory(self.position_type)
 
     @property
     def struct_name(self) -> str:
@@ -80,18 +91,6 @@ class SparseByteMapLevelFType(SingleDimensionLevelFType, MutableStructFType):
         return self.lvl_t.buffer_factory
 
     @property
-    def ptr_type(self) -> BufferFType:
-        return self.buffer_factory(self.position_type)
-
-    @property
-    def tbl_type(self) -> FType:
-        return self.buffer_factory(ftypes.bool_)
-
-    @property
-    def srt_type(self) -> FType:
-        return self.buffer_factory(self.position_type)
-
-    @property
     def lvl_t(self) -> LevelFType:
         return self._lvl_t
 
@@ -99,6 +98,15 @@ class SparseByteMapLevelFType(SingleDimensionLevelFType, MutableStructFType):
 
     def level_format_properties(self, n):
         return self.lvl_t.level_format_properties(n + 1)
+
+    def level_default_protocols(self):
+        return (ntn.Walk(), *self.lvl_t.level_default_protocols())
+
+    def level_protocols(self):
+        return (
+            (ntn.Walk(), ntn.Gallop(), ntn.Follow(), ntn.Extrude(), ntn.Laminate()),
+            *self.lvl_t.level_protocols(),
+        )
 
     def construct(self, shape: tuple[Any, ...], *, pos: int) -> "SparseByteMapLevel":
         dimension = self.dimension_type(shape[0])
@@ -137,14 +145,14 @@ class SparseByteMapLevelFType(SingleDimensionLevelFType, MutableStructFType):
     def _var(self, ctx, name, type_=None):
         return asm.Variable(ctx.freshen(name), type_ or self.ptr_type.length_type)
 
-    def level_lower_dim(self, ctx, obj, r):
+    def level_lower_dim(self, ctx, lvl, r):
         if r == 0:
-            return asm.GetAttr(obj, asm.Literal("dimension"))
+            return asm.GetAttr(lvl, asm.Literal("dimension"))
         return self.lvl_t.level_lower_dim(
-            ctx, asm.GetAttr(obj, asm.Literal("lvl")), r - 1
+            ctx, asm.GetAttr(lvl, asm.Literal("lvl")), r - 1
         )
 
-    def level_lower_declare(self, ctx, tns, init, op, shape, pos):
+    def level_lower_declare(self, ctx, lvl, init, op, shape, pos):
         l_t = self.ptr_type.length_type
         dimension = shape[0]
         if dimension.result_type != self.dimension_type:
@@ -170,8 +178,8 @@ class SparseByteMapLevelFType(SingleDimensionLevelFType, MutableStructFType):
         # positions are found with the old dimension, before it is resized.
         expr = """finch
         pos_stop = to_len(pos)
-        dim = to_len(tns.dimension)
-        n_dirty = to_len(tns.qos_fill)
+        dim = to_len(lvl.dimension)
+        n_dirty = to_len(lvl.qos_fill)
         if (mul(n_dirty, 16) > n_tbl)
             for (p in 0:n_ptr)
                 ptr[p] = unset
@@ -188,9 +196,50 @@ class SparseByteMapLevelFType(SingleDimensionLevelFType, MutableStructFType):
                 tbl[q] = absent
             end
         end
-        tns.qos_fill = zero
-        tns.dimension = dimension
-        dim = to_len(tns.dimension)
+        """
+        exec_block(
+            ctx, parse_assembly(expr, locals() | self._bindings(lvl), position_type=l_t)
+        )
+        child = asm.GetAttr(lvl, asm.Literal("lvl"))
+        if self.lvl_t.supports_reassembly:
+            # The child holds the fill wherever this level wasn't written, so
+            # only the cleared positions are reset, instead of declaring it.
+            bindings = self._bindings(lvl)
+            n_tbl = bindings["n_tbl"]
+            one = ctx.block()
+            one.exec(
+                asm.Assign(
+                    q, asm.Call(bindings["to_len"], (asm.Load(bindings["srt"], r),))
+                )
+            )
+            self.lvl_t.level_lower_assemble(
+                one,
+                child,
+                q,
+                asm.Call(asm.Literal(ffuncs.add), (q, asm.Literal(l_t(1)))),
+            )
+            every = ctx.block()
+            self.lvl_t.level_lower_assemble(every, child, asm.Literal(l_t(0)), n_tbl)
+            many = asm.Call(
+                asm.Literal(ffuncs.gt),
+                (
+                    asm.Call(asm.Literal(ffuncs.mul), (n_dirty, asm.Literal(l_t(16)))),
+                    n_tbl,
+                ),
+            )
+            ctx.exec(
+                asm.IfElse(
+                    many,
+                    asm.Block(tuple(every.emit())),
+                    asm.ForLoop(
+                        r, asm.Literal(l_t(0)), n_dirty, asm.Block(tuple(one.emit()))
+                    ),
+                )
+            )
+        expr = """finch
+        lvl.qos_fill = zero
+        lvl.dimension = dimension
+        dim = to_len(lvl.dimension)
         q_stop = mul(pos_stop, dim)
         ptr_len = n_ptr
         if (ptr_len < add(pos_stop, 1))
@@ -209,11 +258,11 @@ class SparseByteMapLevelFType(SingleDimensionLevelFType, MutableStructFType):
         ptr[0] = zero
         """
         exec_block(
-            ctx, parse_assembly(expr, locals() | self._bindings(tns), position_type=l_t)
+            ctx, parse_assembly(expr, locals() | self._bindings(lvl), position_type=l_t)
         )
-        child = asm.GetAttr(tns, asm.Literal("lvl"))
-        child_pos = asm.Call(asm.Literal(ffuncs.mul), (pos, dim))
-        self.lvl_t.level_lower_declare(ctx, child, init, op, shape[1:], child_pos)
+        if not self.lvl_t.supports_reassembly:
+            child_pos = asm.Call(asm.Literal(ffuncs.mul), (pos, dim))
+            self.lvl_t.level_lower_declare(ctx, child, init, op, shape[1:], child_pos)
         self.lvl_t.level_lower_assemble(ctx, child, tbl_len, q_stop)
 
     def level_lower_assemble(self, ctx, lvl, start, stop):
@@ -336,24 +385,22 @@ class SparseByteMapLevelFType(SingleDimensionLevelFType, MutableStructFType):
             asm.Call(asm.Literal(ffuncs.mul), (pos, dim)),
         )
 
-    def level_lower_increment(self, ctx, obj, op, val, pos):
+    def level_lower_increment(self, ctx, lvl, op, val, pos):
         raise NotImplementedError(
             "SparseByteMapLevelFType does not support level_lower_increment."
         )
 
-    def level_lower_unwrap(self, ctx, obj, pos):
+    def level_lower_unwrap(self, ctx, lvl, pos):
         raise NotImplementedError(
             "SparseByteMapLevelFType does not support level_lower_unwrap."
         )
 
-    def level_unfurl(
-        self, ctx, fiber: ntn.Fiber, ext, mode: ntn.AccessMode, proto, pos
-    ):
+    def level_unfurl(self, ctx, lvl: ntn.Fiber, ext, mode: ntn.AccessMode, proto, pos):
         match mode:
             case ntn.Update():
-                return self.level_unfurl_update(ctx, fiber, ext, mode, proto, pos)
-        level = fiber.lvl
-        lvl = ctx(level)
+                return self.level_unfurl_update(ctx, lvl, ext, mode, proto, pos)
+        level = lvl.lvl
+        lvl_o = ctx(level)
         p_t = self.position_type
         r, r_stop, q_offset, i_stop, i_last = (
             asm.Variable(ctx.freshen(name), p_t)
@@ -361,23 +408,34 @@ class SparseByteMapLevelFType(SingleDimensionLevelFType, MutableStructFType):
         )
         seeking = asm.Variable(ctx.freshen("seeking"), ftypes.bool_)
         fill = (
-            ntn.Value(self.lower_fill(lvl), self.element_type)
+            ntn.Value(self.lower_fill(lvl_o), self.element_type)
             if is_dynamic(self.fill_type)
             else ntn.Literal(self.fill_type.value)
         )
         full = ntn.Full(
             fill,
             tuple(
-                ntn.Value(self.level_lower_dim(ctx, lvl, r), self.shape_type[r])
+                ntn.Value(self.level_lower_dim(ctx, lvl_o, r), self.shape_type[r])
                 for r in range(1, self.ndim)
             ),
         )
-        bindings = locals() | self._bindings(lvl)
+        match proto:
+            case ntn.DefaultProtocol() | ntn.Walk():
+                step = lplt.Stepper
+            case ntn.Gallop():
+                step = lplt.Jumper
+            case ntn.Follow():
+                return self._level_unfurl_follow(ctx, lvl, pos, full)
+            case _:
+                raise NotImplementedError(
+                    f"SparseByteMapLevelFType does not support the {proto} protocol."
+                )
+        bindings = locals() | self._bindings(lvl_o)
         bindings |= {
             "one": asm.Literal(p_t(1)),
             "dimension": asm.Call(
                 asm.Literal(ffuncs.astype(p_t)),
-                (asm.GetAttr(lvl, asm.Literal("dimension")),),
+                (asm.GetAttr(lvl_o, asm.Literal("dimension")),),
             ),
         }
 
@@ -435,13 +493,13 @@ class SparseByteMapLevelFType(SingleDimensionLevelFType, MutableStructFType):
             pos_2 = asm.Variable(ctx.freshen(idx, f"_pos_{self.ndim - 1}"), p_t)
             exec_block(ctx, parse("finch\npos_2 = srt[to_len(r)]", pos_2=pos_2))
             return lplt.Run(
-                ntn.Fiber(ntn.Child(level), ntn.Value(pos_2, p_t), (*fiber.idxs, idx))
+                ntn.Fiber(ntn.Child(level), ntn.Value(pos_2, p_t), (*lvl.idxs, idx))
             )
 
         return lplt.Thunk(
             preamble=thunk_preamble,
             body=lambda ctx, ext: lplt.Sequence(
-                head=lambda ctx, idx: lplt.Stepper(
+                head=lambda ctx, idx: step(
                     preamble=stepper_preamble,
                     stop=lambda ctx: ntn.Variable(i_stop.name, p_t),
                     chunk=lplt.Sequence(
@@ -462,7 +520,61 @@ class SparseByteMapLevelFType(SingleDimensionLevelFType, MutableStructFType):
             ),
         )
 
+    def _level_unfurl_follow(self, ctx, fiber, pos, full):
+        lvl = ctx(fiber.lvl)
+        p_t = self.position_type
+
+        def lookup(ctx, idx):
+            q = asm.Variable(ctx.freshen("q"), p_t)
+            found = asm.Variable(ctx.freshen("found"), ftypes.bool_)
+            exec_block(
+                ctx,
+                parse_assembly(
+                    """finch
+                    q = add(mul(to_pos(pos), dimension), to_pos(i))
+                    found = false
+                    if (to_len(q) < n_tbl)
+                        if (tbl[to_len(q)] == present)
+                            found = true
+                        end
+                    end
+                    """,
+                    self._bindings(lvl)
+                    | {
+                        "q": q,
+                        "found": found,
+                        "pos": pos,
+                        "i": ctx.ctx(idx),
+                        "dimension": asm.Call(
+                            asm.Literal(ffuncs.astype(p_t)),
+                            (asm.GetAttr(lvl, asm.Literal("dimension")),),
+                        ),
+                    },
+                    position_type=self.ptr_type.length_type,
+                ),
+            )
+            return lplt.Switch(
+                found,
+                lplt.Run(
+                    ntn.Fiber(
+                        ntn.Child(fiber.lvl),
+                        ntn.Value(q, p_t),
+                        (*fiber.idxs, idx),
+                    )
+                ),
+                lplt.Run(full),
+            )
+
+        return lplt.Lookup(lookup)
+
     def level_unfurl_update(self, ctx, fiber, ext, mode, proto, pos):
+        match proto:
+            case ntn.DefaultProtocol() | ntn.Extrude() | ntn.Laminate():
+                pass
+            case _:
+                raise NotImplementedError(
+                    f"SparseByteMapLevelFType does not support the {proto} protocol."
+                )
         lvl = ctx(fiber.lvl)
         p_t = self.position_type
         bindings = self._bindings(lvl) | {
@@ -582,7 +694,13 @@ class SparseByteMapLevel(SingleDimensionLevel):
 
     @property
     def ftype(self) -> SparseByteMapLevelFType:
-        return SparseByteMapLevelFType(self.lvl.ftype, ftype(self.dimension))  # type: ignore[abstract]
+        return SparseByteMapLevelFType(  # type: ignore[abstract]
+            self.lvl.ftype,
+            ftype(self.dimension),
+            ftype(self.ptr),
+            ftype(self.tbl),
+            ftype(self.srt),
+        )
 
     @property
     def val(self) -> Any:

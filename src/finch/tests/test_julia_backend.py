@@ -1,6 +1,9 @@
+from typing import Any
+
 import pytest
 
 import numpy as np
+import scipy.sparse as sps
 
 import finch as ft
 import finch.finch_notation as ntn
@@ -34,6 +37,7 @@ from finch.compile.lower import make_extent
 from finch.compile_jl.compiler import FinchJLCompiler
 from finch.compile_jl.interop import jl_tensor_to_python, tensor_to_jl
 from finch.compile_jl.julia import jl, julia_available
+from finch.compile_jl.runtime import DefaultFinchJLRuntime
 from finch.finch_assembly import AssemblyKernelFType
 from finch.tensor import BufferizedNDArray
 from finch.tensor.patterns import (
@@ -479,6 +483,7 @@ def test_compile_julia_pattern_lowering(file_regression):
 def test_compile_julia_sampling_stats_lowering(monkeypatch, file_regression):
     _requires_julia_backend()
     from finch.autoschedule import default_schedulers
+    from finch.autoschedule.factor_cache import FactorCacheEvaluator
     from finch.autoschedule.tensor_stats import SamplingStatsFactory
     from finch.compile_jl.compiler import (
         FinchJLCompiler,
@@ -517,7 +522,11 @@ def test_compile_julia_sampling_stats_lowering(monkeypatch, file_regression):
             stats_factory=FDStatsFactory(),
         )
     )
-    monkeypatch.setattr(default_schedulers, "NON_RECURSIVE_SCHEDULER", scheduler)
+    monkeypatch.setattr(
+        default_schedulers,
+        "CACHING_SCHEDULER",
+        LogicNormalizer(FactorCacheEvaluator(scheduler)),
+    )
     i, j = Field("i"), Field("j")
     data = np.arange(35, dtype=DTYPE).reshape(5, 7) % 3
     factory = SamplingStatsFactory()
@@ -667,8 +676,8 @@ class RecordingFDFormatter(FDFormatter):
         super().__init__(loader)
         self.output_ftypes = []
 
-    def get_tensor_ftype(self, fill_value, shape_type, stats, over=()):
-        tensor_ftype = super().get_tensor_ftype(fill_value, shape_type, stats, over)
+    def get_tensor_ftype(self, fill_type, shape_type, stats, over=()):
+        tensor_ftype = super().get_tensor_ftype(fill_type, shape_type, stats, over)
         self.output_ftypes.append(tensor_ftype)
         return tensor_ftype
 
@@ -783,6 +792,63 @@ def test_compile_julia_sums_sparse_list_level():
     result = _compute_sparse_axis_sum(level)
 
     np.testing.assert_array_equal(result.to_numpy(), EXPECTED_ROW_SUMS)
+
+
+@pytest.mark.parametrize("protocol", ["walk", "gallop", "follow"])
+def test_compile_julia_protocols(protocol):
+    _requires_julia_backend()
+    from finch import dense, fiber_tensor
+    from finch import finch_logic as lgc
+    from finch.compile_jl.compiler import FinchJLGenerator, handle_fills
+
+    class RecordingJLCompiler(FinchJLCompiler):
+        def __init__(self):
+            super().__init__()
+            self.sources = []
+
+        def __call__(self, prgm):
+            for func in prgm.children:
+                func, _ = handle_fills(func)
+                self.sources.append(FinchJLGenerator()(func))
+            return super().__call__(prgm)
+
+    protocols = {"walk": lgc.Walk(), "gallop": lgc.Gallop(), "follow": lgc.Follow()}
+    data_a = np.array([[1, 0, 2], [0, 3, 0], [4, 0, 5]], dtype=DTYPE)
+    data_b = np.array([1, 0, 7], dtype=DTYPE)
+    i, j = lgc.Field("i"), lgc.Field("j")
+    A, B, Y = lgc.HardAlias("A"), lgc.HardAlias("B"), lgc.HardAlias("Y")
+    # The columns of the sparse rows of A are read with the protocol, and B is
+    # looked up at each of them.
+    product = lgc.MapJoin(
+        lgc.Literal(ffuncs.mul),
+        (
+            lgc.Table(A, (i, j), (lgc.DefaultProtocol(), protocols[protocol])),
+            lgc.Table(B, (j,), (lgc.Follow(),)),
+        ),
+    )
+    rhs = lgc.Aggregate(lgc.Literal(ffuncs.add), lgc.Literal(DTYPE(0)), product, (j,))
+    query = fuse_loop_order(lgc.Query(lgc.Table(Y, (i,)), rhs), (i, j))
+    prgm = lgc.Plan((query, lgc.Produces((Y,))))
+    out_t = fiber_tensor(
+        dense(element(DTYPE(0), ftype(DTYPE), ftype(np.intp)), ftype(np.intp))
+    )
+    bindings = {
+        A: _csr_tensor(data_a),
+        B: ft.asarray(data_b),
+        Y: out_t.construct((3,)),
+    }
+    compiler = RecordingJLCompiler()
+    lib, *_ = CompilerFormLowerer(LogicCompiler(compiler))(
+        prgm, {k: v.ftype for k, v in bindings.items()}, {}, None
+    )
+    (result,) = lib.main(*bindings.values())
+
+    (source,) = compiler.sources
+    assert f"{protocol}(" in source
+    assert "follow(" in source
+    np.testing.assert_array_equal(
+        jl.Array(result.raw_julia_obj).to_numpy(), data_a @ data_b
+    )
 
 
 @pytest.mark.parametrize("dtype", [np.float32, np.int32, np.float64, np.int64])
@@ -946,13 +1012,13 @@ def test_compile_julia_fd_formatter_sparse_end_to_end(
         (
             ffuncs.logical_and,
             (True, True, False),
-            "Finch.and(true,true,false)",
+            "Finch.logical_and(true,true,false)",
             False,
         ),
         (
             ffuncs.logical_or,
             (False, False, True),
-            "Finch.or(false,false,true)",
+            "Finch.logical_or(false,false,true)",
             True,
         ),
     ],
@@ -1200,3 +1266,30 @@ def test_register_julia_op_maps_and_defines_once():
     assert compiler._JULIA_OPS[op.ftype] == "finch_test_twice"
     assert int(jl.finch_test_twice(3)) == 6
     del compiler._JULIA_OPS[op.ftype]
+
+
+def test_julia_kernels_keep_their_own_scalars_in_finch_scalars():
+    _requires_julia_backend()
+    from finch.autoschedule import COMPILE_JULIA_GALLEY
+
+    # Two row sums of a CSR matrix run in one loop over its rows, each summing
+    # into a Temp0D accumulator, which Finch.jl keeps in a variable.
+    rng = np.random.default_rng(0)
+    data = rng.random((20, 30)) * (rng.random((20, 30)) < 0.3)
+    data[3] = 0.0
+    x = ft.defer(ft.asarray(sps.csr_array(data)))
+    with with_default_scheduler(COMPILE_JULIA_GALLEY):
+        sums, squares = ft.compute((ft.sum(x, axis=1), ft.sum(x * x, axis=1)))
+    np.testing.assert_allclose(np.asarray(sums), data.sum(axis=1))
+    np.testing.assert_allclose(np.asarray(squares), (data * data).sum(axis=1))
+
+    stage: Any = COMPILE_JULIA_GALLEY
+    while not isinstance(stage, LogicCompiler):
+        stage = stage.ctx
+    loader = stage.ctx_load
+    assert isinstance(loader, FinchJLCompiler)
+    runtime = loader.runtime
+    assert isinstance(runtime, DefaultFinchJLRuntime)
+    codes = [kernel.jl_code for kernel in runtime._kernels.values()]
+    # Each accumulator is a Temp0D, which the Finch kernel keeps in a scalar.
+    assert any(code.count("Finch.Scalar{0.0, Float64}(0.0)") == 2 for code in codes)

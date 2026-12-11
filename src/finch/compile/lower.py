@@ -59,33 +59,33 @@ class FinchTensorFType(TensorFType[FT], ABC):
         """Lower a logical child level to its storage expression."""
 
     @abstractmethod
-    def lower_dim(self, ctx, obj, i):
+    def lower_dim(self, ctx, lvl, r):
         """
-        Get the dimension of the tensor at mode i.
+        Get the dimension of the tensor at mode r.
         """
 
     @abstractmethod
-    def lower_unwrap(self, ctx, obj):
+    def lower_unwrap(self, ctx, lvl):
         """
         Unwrap a tensor view to get the underlying tensor.
         This is used to get the original tensor from a tensor view.
         """
 
     @abstractmethod
-    def lower_increment(self, ctx, obj, op, val):
+    def lower_increment(self, ctx, lvl, op, val):
         """
         Increment a tensor view with an operation and value.
         This updates the tensor at the specified index with the operation and value.
         """
 
     @abstractmethod
-    def lower_declare(self, ctx, tns, init, op, shape):
+    def lower_declare(self, ctx, lvl, init, op, shape):
         """
         Resize a tensor to `shape` and initialize it. A tensor with a dynamic
         fill takes `init` as its fill.
         """
 
-    def lower_fill(self, ctx, obj):
+    def lower_fill(self, ctx, lvl):
         """
         Lower the fill value of a tensor.
         """
@@ -795,6 +795,11 @@ def lower_looplets(
         match node:
             case ntn.Access(tns, mode, (j, *idxs)):
                 if j == idx:
+                    match mode:
+                        case ntn.Read((proto, *_)) | ntn.Update(_, (proto, *_)):
+                            pass
+                        case _:
+                            proto = ntn.DefaultProtocol()
                     tns = ctx_2.resolve(tns)
                     key = (tns, mode)
                     if key in unfurled:
@@ -817,12 +822,12 @@ def lower_looplets(
                                 )
                             )
                         )
-                    match tns:
-                        case ntn.Full(val, (_, *shape)) if mode == ntn.Read():
+                    match tns, mode:
+                        case ntn.Full(val, (_, *shape)), ntn.Read():
                             tns_2 = looplets.Run(ntn.Full(val, tuple(shape)))
                         case _:
                             tns_2 = tns.result_type.unfurl(
-                                ctx_2, tns, ext, mode, proto=None
+                                ctx_2, tns, ext, mode, proto=proto
                             )
                     unfurled[key] = ntn.Looplet(tns_2, tns.result_type)
                     return ntn.Access(unfurled[key], mode, (j, *idxs))

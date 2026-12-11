@@ -63,10 +63,12 @@ _JULIA_OPS = {
     ffuncs.invert.ftype: "~",
     ffuncs.lshift.ftype: "<<",
     ffuncs.rshift.ftype: ">>",
-    ffuncs.logical_and.ftype: "Finch.and",
-    ffuncs.logical_or.ftype: "Finch.or",
-    ffuncs.logical_not.ftype: "!",
-    ffuncs.logical_xor.ftype: "xor",
+    # NumPy's logical operators read their operands' truth, but Julia's (&&, ||,
+    # !, xor) take Bools, or act bitwise on integers.
+    ffuncs.logical_and.ftype: "Finch.logical_and",
+    ffuncs.logical_or.ftype: "Finch.logical_or",
+    ffuncs.logical_not.ftype: "iszero",
+    ffuncs.logical_xor.ftype: "Finch.logical_xor",
     # math / elementwise
     ffuncs.max.ftype: "max",
     ffuncs.min.ftype: "min",
@@ -80,17 +82,30 @@ _JULIA_OPS = {
     ffuncs.clip.ftype: "clamp",
     ffuncs.truth.ftype: "Bool",
     ffuncs.first_arg.ftype: "first_arg",
+    # vector norms
+    ffuncs.scaled_square.ftype: "Finch.scaled_square",
+    ffuncs.add_scaled_square.ftype: "Finch.add_scaled_square",
+    ffuncs.root_scaled_square.ftype: "Finch.root_scaled_square",
 }
 
+# Operators parameterized by an exponent, and the Finch.jl functions that
+# construct them from it.
+_JULIA_EXPONENT_OPS = {
+    ffuncs._ScaledPower: "Finch.scaled_power",
+    ffuncs._AddScaledPower: "Finch.add_scaled_power",
+    ffuncs._RootScaledPower: "Finch.root_scaled_power",
+    ffuncs._ScaledNegativePower: "Finch.scaled_negative_power",
+    ffuncs._AddScaledNegativePower: "Finch.add_scaled_negative_power",
+    ffuncs._RootScaledNegativePower: "Finch.root_scaled_negative_power",
+}
+
+# Reductions with an update operator of their own. Others are written with
+# Finch's <<op>>= syntax.
 _JULIA_REDUCTION_OPS = {
     ffuncs.add.ftype: "+",
     ffuncs.mul.ftype: "*",
-    ffuncs.max.ftype: "<<max>>",
-    ffuncs.min.ftype: "<<min>>",
     ffuncs.and_.ftype: "&",
     ffuncs.or_.ftype: "|",
-    ffuncs.logical_and.ftype: "&",
-    ffuncs.logical_or.ftype: "|",
 }
 _INFIX_OPS = {
     "+",
@@ -159,6 +174,23 @@ def register_julia_op(op, julia_name: str, definition: str | None = None) -> Non
 
 
 _JULIA_DEFINITIONS: dict[str, str] = {}
+
+
+def _protocol_str(proto: ntn.Protocol, idx: str) -> str:
+    match proto:
+        case ntn.DefaultProtocol():
+            return idx
+        case ntn.Walk():
+            return f"walk({idx})"
+        case ntn.Gallop():
+            return f"gallop({idx})"
+        case ntn.Follow():
+            return f"follow({idx})"
+        case ntn.Extrude():
+            return f"extrude({idx})"
+        case ntn.Laminate():
+            return f"laminate({idx})"
+    raise NotImplementedError(f"Unrecognized protocol: {proto}")
 
 
 class FinchJLGenerator:
@@ -343,11 +375,19 @@ class FinchJLGenerator:
                 # loop extents no longer come from the tensors read.
                 return f"{self.generate_julia(tns, nestingLvl)}[]"
 
-            case ntn.Access(tns, _, idxs):
+            case ntn.Access(tns, mode, idxs):
                 tns_str = self.generate_julia(tns, nestingLvl)
-                idx_str = ",".join(
-                    [self.generate_julia(idx, nestingLvl) for idx in reversed(idxs)]
-                )
+                idx_strs = [self.generate_julia(idx, nestingLvl) for idx in idxs]
+                match mode, tns.result_type:
+                    # Finch.jl reads its masks with their default protocols only.
+                    case _, PatternTensorFType():
+                        pass
+                    case ntn.Read(protocols) | ntn.Update(_, protocols), _ if protocols:
+                        idx_strs = [
+                            _protocol_str(proto, idx)
+                            for idx, proto in zip(idx_strs, protocols, strict=True)
+                        ]
+                idx_str = ",".join(reversed(idx_strs))
                 access = f"{tns_str}[{idx_str}]"
                 match tns.result_type:
                     case PatternTensorFType() as tensor_type:
@@ -394,9 +434,14 @@ class FinchJLGenerator:
                         stmt = f"{lhs_str} <<{op}>>= {rhs_str}"
                     case ffuncs._OverwriteFType():
                         stmt = f"{lhs_str} := {rhs_str}"
-                    case _:
-                        op = _JULIA_REDUCTION_OPS[lhs.mode.op.result_type]
+                    case op_type if op_type in _JULIA_REDUCTION_OPS:
+                        op = _JULIA_REDUCTION_OPS[op_type]
                         stmt = f"{lhs_str} {op}= {rhs_str}"
+                    case op_type:
+                        op = _JULIA_OPS.get(op_type) or self.generate_julia(
+                            lhs.mode.op, nestingLvl
+                        )
+                        stmt = f"{lhs_str} <<{op}>>= {rhs_str}"
                 return f"{tab_str}{stmt}"
 
             case ntn.Unwrap(arg):
@@ -441,6 +486,10 @@ class FinchJLGenerator:
                     raise DynamicFillError("Julia choose requires a static fill")
                 value = self.generate_julia(ntn.Literal(fill.value), nestingLvl)
                 return f"Finch.choose({value})"
+
+            case ntn.Literal(op) if type(op) in _JULIA_EXPONENT_OPS:
+                exponent = _julia_literal(op.exponent)
+                return f"{_JULIA_EXPONENT_OPS[type(op)]}({exponent})"
 
             case ntn.Literal(val):
                 if isinstance(val, AbstractFill | AbstractFillFType):
