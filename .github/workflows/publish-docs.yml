@@ -4,28 +4,70 @@ on:
     branches:
       - master
       - main
+  workflow_call:
+    inputs:
+      release: &release-input
+        description: Deploy the X.Y version from pyproject.toml as latest instead of dev.
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      release: *release-input
 permissions:
   contents: write
+  pages: write
+  id-token: write
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    # Pushes to gh-pages must not overlap, so deployments take turns.
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    # mike commits every version to gh-pages, so deployments take turns.
     concurrency:
       group: gh-pages
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: false
-          fetch-depth: 0
+          # mike pushes to gh-pages, and only the gh-pages tree (no .git) is uploaded.
+          persist-credentials: true # zizmor: ignore[artipacked]
       - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.84.2
           environments: >-
             docs
-      - run: pixi run build-docs -- --clean
+      # The Zensical fork of mike is not on PyPI, so install a pinned commit. The docs environment has uv but no pip.
+      - name: Install mike
+        run: pixi run -e docs uv pip install git+https://github.com/squidfunk/mike.git@2d4ad799442f4592db8ad53b179bfb33db8c69ac
+      - name: Deploy with mike
+        env:
+          RELEASE: ${{ inputs.release }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --depth=1 origin +gh-pages:refs/remotes/origin/gh-pages
+          if [ "$RELEASE" != true ]; then
+            pixi run -e docs mike deploy dev
+          else
+            VERSION=$(python3 -c 'import tomllib; print(".".join(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"].split(".")[:2]))')
+            pixi run -e docs mike deploy --update-aliases "$VERSION" latest
+            pixi run -e docs mike set-default latest
+            # Remove the unversioned site from before mike: every root entry that mike does not manage.
+            stale=$(git ls-tree --name-only gh-pages | grep -vxF -f <(git show gh-pages:versions.json | jq -r '.[] | .version, .aliases[]'; printf '%s\n' index.html versions.json .nojekyll) || true)
+            if [ -n "$stale" ]; then
+              git worktree add gh-pages-tree gh-pages
+              echo "$stale" | xargs git -C gh-pages-tree rm -r -q --
+              git -C gh-pages-tree commit -m "Remove unversioned site from root"
+            fi
+          fi
+          git push origin gh-pages
+      # Pages serves the whole gh-pages tree, so every mike version stays online.
+      - run: |
+          mkdir pages
+          git archive gh-pages | tar -x -C pages
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          path: site
+          path: pages
       - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         id: deployment

@@ -1,11 +1,12 @@
 name: Publish
 on:
   workflow_dispatch:
-permissions:
-  contents: write
+permissions: {}
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,3 +39,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release create "$VERSION" --title "Release $VERSION" --target "$GITHUB_SHA" --latest
+  # Releases made with GITHUB_TOKEN do not trigger other workflows, so call the docs deploy here.
+  docs:
+    needs: build
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    uses: $/.github/workflows/publish-docs.yml
+    with:
+      release: true
