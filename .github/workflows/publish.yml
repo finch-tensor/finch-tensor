@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
 permissions:
   id-token: write
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -30,8 +31,6 @@ jobs:
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           skip-existing: true
-      - name: Authenticate with Prefix.dev
-        run: pixi auth login --token ${{ secrets.PREFIX_API_KEY }} https://prefix.dev
       - name: Build and publish to Prefix.dev
         run: pixi publish --target-channel https://prefix.dev/finch-tensor
       - name: Create a Release
