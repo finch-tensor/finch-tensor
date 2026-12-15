@@ -24,6 +24,21 @@ from finch.finch_logic import (
 from finch.interface.array_conversion import (
     asarray as _asarray,
 )
+from finch.interface.array_conversion import (
+    from_numpy as from_numpy,
+)
+from finch.interface.array_conversion import (
+    from_parts_coo as from_parts_coo,
+)
+from finch.interface.array_conversion import (
+    from_parts_csr as from_parts_csr,
+)
+from finch.interface.array_conversion import (
+    from_pydata as from_pydata,
+)
+from finch.interface.array_conversion import (
+    from_scipy as from_scipy,
+)
 from finch.interface.lazy import LazyTensor, defer
 from finch.symbolic import gensym
 from finch.tensor import (
