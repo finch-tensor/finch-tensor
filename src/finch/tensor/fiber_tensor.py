@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+import finch
 from finch import finch_assembly as asm
 from finch.algebra import (
     AbstractFill,
@@ -105,7 +106,7 @@ class FiberTensor(OverrideTensor):
     def item(self):
         if self.ndim != 0:
             raise ValueError("Cannot convert non-scalar tensor to Python scalar.")
-        return self.val.to_numpy().item()
+        return finch.interface.to_numpy(self.val).item()
 
 
 @dataclass(unsafe_hash=True)

@@ -41,7 +41,7 @@ def test_from_numpy_wraps_array(a):
 def test_from_numpy_is_zero_copy(a):
     t = from_numpy(a)
     a.flat[0] = 99.0
-    assert t.to_numpy().flat[0] == 99.0
+    assert to_numpy(t).flat[0] == 99.0
 
 
 @pytest.mark.parametrize(
@@ -60,7 +60,7 @@ def test_from_numpy_is_zero_copy(a):
 def test_from_scipy_csr_wraps_matrix(a):
     mat = sps.csr_matrix(a)
     t = from_scipy(mat)
-    np.testing.assert_array_equal(t.to_numpy(), mat.toarray())
+    np.testing.assert_array_equal(to_numpy(t), mat.toarray())
 
 
 @pytest.mark.skip(
@@ -305,7 +305,7 @@ def test_from_parts_coo_rejects_malformed(coords, data, shape, match):
 def test_from_scipy_coo_wraps_matrix(a):
     mat = sps.coo_matrix(a)
     t = from_scipy(mat)
-    np.testing.assert_array_equal(t.to_numpy(), mat.toarray())
+    np.testing.assert_array_equal(to_numpy(t), mat.toarray())
 
 
 @pytest.mark.parametrize(
@@ -332,7 +332,7 @@ def test_from_scipy_sparse_to_numpy_reformats_dense(sparse_type):
     expected = np.array([[1.0, 0.0, 2.0], [0.0, 3.0, 0.0]])
     tensor = from_scipy(sparse_type(expected))
 
-    np.testing.assert_array_equal(tensor.to_numpy(), expected)
+    np.testing.assert_array_equal(to_numpy(tensor), expected)
 
 
 @pytest.mark.skip(reason="COO format is not working in the lower-level reformat path.")

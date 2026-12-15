@@ -47,6 +47,7 @@ from finch.finch_logic import (
     Table,
     TensorStats,
 )
+from finch.interface.constructor import to_numpy
 from finch.symbolic import PostOrderDFS, Reflector
 
 
@@ -416,5 +417,5 @@ def test_reads_of_one_tensor_in_a_merged_loop_share_one_walk():
     assert sum(isinstance(child, asm.ForLoop) for child in walks[0]) == 2
 
     row_degrees, col_degrees = NumbaCompiler()(asm_program).main(*bindings.values())
-    np.testing.assert_array_equal(row_degrees.to_numpy(), np.count_nonzero(data, 1))
-    np.testing.assert_array_equal(col_degrees.to_numpy(), np.count_nonzero(data, 0))
+    np.testing.assert_array_equal(to_numpy(row_degrees), np.count_nonzero(data, 1))
+    np.testing.assert_array_equal(to_numpy(col_degrees), np.count_nonzero(data, 0))

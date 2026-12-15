@@ -34,6 +34,7 @@ from finch.finch_logic import (
     Table,
 )
 from finch.finch_notation import NotationInterpreter
+from finch.interface.constructor import to_numpy
 from finch.tensor import BufferizedNDArray
 
 
@@ -540,7 +541,7 @@ def test_aggregate_over_no_indices_keeps_init(op, init, expected):
         )
     )
     (result,) = INTERPRET_NOTATION_GALLEY(plan, {A: BufferizedNDArray.from_numpy(data)})
-    assert np.allclose(result.to_numpy(), expected(data))
+    assert np.allclose(to_numpy(result), expected(data))
 
 
 @pytest.mark.parametrize(
@@ -576,7 +577,7 @@ def test_split_push_over_two_indices(op, init, dtype, reduce):
     (y,) = INTERPRET_NOTATION_GALLEY(
         plan, {A: BufferizedNDArray.from_numpy(a), B: BufferizedNDArray.from_numpy(b)}
     )
-    assert y.to_numpy() == reduce(np.vectorize(op)(a, b))
+    assert to_numpy(y) == reduce(np.vectorize(op)(a, b))
 
 
 def _cached_galley():
@@ -656,4 +657,4 @@ def test_cached_idempotent_repeat(op, init):
         expected = np.full(3, init)
         for x in [a, *b]:
             expected = np.vectorize(op)(expected, x) if m else expected
-        np.testing.assert_array_equal(y.to_numpy(), expected)
+        np.testing.assert_array_equal(to_numpy(y), expected)

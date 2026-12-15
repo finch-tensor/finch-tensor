@@ -14,6 +14,7 @@ from finch import (
     int32,
     sparse_list,
 )
+from finch.interface.constructor import to_numpy, to_scipy
 from finch.tensor import (
     BufferizedNDArray,
     BufferizedNDArrayFType,
@@ -80,7 +81,7 @@ def test_fiber_tensor_from_numpy(shape):
     assert tensor.ftype == fmt
     assert tensor.shape == shape
     assert tensor.fill_value == 7
-    np.testing.assert_array_equal(finch.to_numpy(tensor), arr)
+    np.testing.assert_array_equal(to_numpy(tensor), arr)
 
 
 def test_fiber_tensor_format_constructs_without_conversion_methods():
@@ -97,7 +98,7 @@ def test_fiber_tensor_from_numpy_converts_dtype_without_reformat():
 
     assert tensor.element_type == finch.float64
     assert tensor.fill_value == 7.0
-    np.testing.assert_array_equal(finch.to_numpy(tensor), arr.astype(np.float64))
+    np.testing.assert_array_equal(to_numpy(tensor), arr.astype(np.float64))
 
 
 def test_fiber_tensor_reformat_from_bufferized_array_converts_dtype():
@@ -108,7 +109,7 @@ def test_fiber_tensor_reformat_from_bufferized_array_converts_dtype():
 
     assert tensor.element_type == finch.float64
     assert tensor.fill_value == 7.0
-    np.testing.assert_array_equal(finch.to_numpy(tensor), arr.astype(np.float64))
+    np.testing.assert_array_equal(to_numpy(tensor), arr.astype(np.float64))
 
 
 @pytest.mark.parametrize("shape", [(), (2, 3)])
@@ -175,7 +176,7 @@ def test_bufferized_ndarray_custom_fill_value():
 
     assert a.fill_value == np.float32(2)
     assert a.ftype.fill_type.value == np.float32(2)
-    assert np.all(a.ftype.construct((2, 3)).to_numpy() == np.float32(2))
+    assert np.all(to_numpy(a.ftype.construct((2, 3))) == np.float32(2))
 
     x = BufferizedNDArray.from_numpy(arr, fill_value=np.nan)
     y = BufferizedNDArray.from_numpy(arr, fill_value=np.nan)
@@ -204,7 +205,7 @@ def test_bufferized_ndarray_to_numpy_returns_view():
     arr = np.arange(6, dtype=np.int64).reshape(2, 3)
     tensor = BufferizedNDArray.from_numpy(arr)
 
-    result = tensor.to_numpy()
+    result = to_numpy(tensor)
 
     np.testing.assert_array_equal(result, arr)
     assert np.shares_memory(result, tensor.val.arr)
@@ -253,7 +254,7 @@ def test_empty_like_preserves_fill_value():
     assert lazy_out.element_type == finch.int32
     assert out.fill_value == np.int32(5)
     assert out.element_type == finch.int32
-    np.testing.assert_array_equal(out.to_numpy(), np.full((2, 3), 5, dtype=np.int32))
+    np.testing.assert_array_equal(to_numpy(out), np.full((2, 3), 5, dtype=np.int32))
 
 
 def test_index_tensor_returns_linear_indices():
@@ -503,7 +504,7 @@ def test_partition_mask_tensors(mask, groups):
 
     data = np.arange(1, n + 1, dtype=np.int64)[None, :]
     result = finch.compute(finch.sum(finch.defer(mask) * finch.defer(data), axis=1))
-    np.testing.assert_array_equal(result.to_numpy(), (expected * data).sum(axis=1))
+    np.testing.assert_array_equal(to_numpy(result), (expected * data).sum(axis=1))
 
 
 @pytest.mark.parametrize("b", [0, -1])
@@ -554,7 +555,7 @@ def test_random_mask_matches_julia_seeded_values(shape, expected):
         np.testing.assert_array_equal(actual.reshape(tensor.shape), expected)
         assert actual.dtype == np.dtype(np.intp)
     result = finch.compute(finch.defer(mask) + finch.defer(np.zeros(mask.shape)))
-    np.testing.assert_array_equal(result.to_numpy(), expected)
+    np.testing.assert_array_equal(to_numpy(result), expected)
 
 
 @pytest.mark.parametrize("shape", [(), (0,), (3, 0), (5,), (2, 3, 4)])
@@ -696,8 +697,8 @@ def test_symbolic_tensors_reject_materialization(tensor):
 def test_triu_tril(k):
     arr = np.arange(12, dtype=np.int32).reshape((3, 4))
 
-    np.testing.assert_array_equal(finch.triu(arr, k=k).to_numpy(), np.triu(arr, k=k))
-    np.testing.assert_array_equal(finch.tril(arr, k=k).to_numpy(), np.tril(arr, k=k))
+    np.testing.assert_array_equal(to_numpy(finch.triu(arr, k=k)), np.triu(arr, k=k))
+    np.testing.assert_array_equal(to_numpy(finch.tril(arr, k=k)), np.tril(arr, k=k))
 
 
 @pytest.mark.parametrize("k", [-1, 0, 1])
@@ -705,8 +706,8 @@ def test_diag(k):
     vec = np.array([1, 2, 3], dtype=np.int32)
     mat = np.arange(12, dtype=np.int32).reshape((3, 4))
 
-    np.testing.assert_array_equal(finch.diag(vec, k=k).to_numpy(), np.diag(vec, k=k))
-    np.testing.assert_array_equal(finch.diag(mat, k=k).to_numpy(), np.diag(mat, k=k))
+    np.testing.assert_array_equal(to_numpy(finch.diag(vec, k=k)), np.diag(vec, k=k))
+    np.testing.assert_array_equal(to_numpy(finch.diag(mat, k=k)), np.diag(mat, k=k))
 
 
 @pytest.mark.parametrize(
@@ -724,11 +725,11 @@ def test_diff(arr, axis, n):
     expected = np.diff(arr, axis=axis, n=n)
 
     np.testing.assert_array_equal(
-        finch.diff(arr, axis=axis, n=n).to_numpy(),
+        to_numpy(finch.diff(arr, axis=axis, n=n)),
         expected,
     )
     np.testing.assert_array_equal(
-        finch.compute(finch.diff(finch.defer(arr), axis=axis, n=n)).to_numpy(),
+        to_numpy(finch.compute(finch.diff(finch.defer(arr), axis=axis, n=n))),
         expected,
     )
 
@@ -736,9 +737,9 @@ def test_diff(arr, axis, n):
 def test_diff_n_zero():
     arr = np.arange(6, dtype=np.float32).reshape((2, 3))
 
-    np.testing.assert_array_equal(finch.diff(arr, n=0).to_numpy(), arr)
+    np.testing.assert_array_equal(to_numpy(finch.diff(arr, n=0)), arr)
     np.testing.assert_array_equal(
-        finch.compute(finch.diff(finch.defer(arr), n=0)).to_numpy(),
+        to_numpy(finch.compute(finch.diff(finch.defer(arr), n=0))),
         arr,
     )
 
@@ -747,9 +748,9 @@ def test_diff_empty_axis():
     arr = np.arange(3, dtype=np.int32)
     expected = np.diff(arr, n=4)
 
-    np.testing.assert_array_equal(finch.diff(arr, n=4).to_numpy(), expected)
+    np.testing.assert_array_equal(to_numpy(finch.diff(arr, n=4)), expected)
     np.testing.assert_array_equal(
-        finch.compute(finch.diff(finch.defer(arr), n=4)).to_numpy(),
+        to_numpy(finch.compute(finch.diff(finch.defer(arr), n=4))),
         expected,
     )
 
@@ -759,7 +760,7 @@ def test_sum_integer_accumulation_dtype(dtype):
     arr = np.arange(6, dtype=dtype)
     result = finch.sum(arr)
 
-    assert result.to_numpy().dtype == np.sum(arr).dtype
+    assert to_numpy(result).dtype == np.sum(arr).dtype
 
 
 @pytest.mark.parametrize(
@@ -795,10 +796,10 @@ def test_cumulative_sum(arr, axis, dtype, include_initial):
         )
     )
 
-    np.testing.assert_array_equal(result.to_numpy(), expected)
-    np.testing.assert_array_equal(lazy_result.to_numpy(), expected)
-    assert result.to_numpy().dtype == expected.dtype
-    assert lazy_result.to_numpy().dtype == expected.dtype
+    np.testing.assert_array_equal(to_numpy(result), expected)
+    np.testing.assert_array_equal(to_numpy(lazy_result), expected)
+    assert to_numpy(result).dtype == expected.dtype
+    assert to_numpy(lazy_result).dtype == expected.dtype
 
 
 @pytest.mark.parametrize(
@@ -834,10 +835,10 @@ def test_cumulative_prod(arr, axis, dtype, include_initial):
         )
     )
 
-    np.testing.assert_array_equal(result.to_numpy(), expected)
-    np.testing.assert_array_equal(lazy_result.to_numpy(), expected)
-    assert result.to_numpy().dtype == expected.dtype
-    assert lazy_result.to_numpy().dtype == expected.dtype
+    np.testing.assert_array_equal(to_numpy(result), expected)
+    np.testing.assert_array_equal(to_numpy(lazy_result), expected)
+    assert to_numpy(result).dtype == expected.dtype
+    assert to_numpy(lazy_result).dtype == expected.dtype
 
 
 @pytest.mark.parametrize("offset", [-1, 0, 1])
@@ -852,13 +853,13 @@ def test_lazy_array_api_matrix_functions():
     x = finch.defer(arr)
 
     np.testing.assert_array_equal(
-        finch.compute(finch.triu(x, k=1)).to_numpy(), np.triu(arr, k=1)
+        to_numpy(finch.compute(finch.triu(x, k=1))), np.triu(arr, k=1)
     )
     np.testing.assert_array_equal(
-        finch.compute(finch.tril(x, k=-1)).to_numpy(), np.tril(arr, k=-1)
+        to_numpy(finch.compute(finch.tril(x, k=-1))), np.tril(arr, k=-1)
     )
     np.testing.assert_array_equal(
-        finch.compute(finch.diag(x, k=1)).to_numpy(), np.diag(arr, k=1)
+        to_numpy(finch.compute(finch.diag(x, k=1))), np.diag(arr, k=1)
     )
     assert finch.compute(finch.trace(x, offset=1)).item() == np.trace(arr, offset=1)
 
@@ -886,7 +887,7 @@ def test_asarray_scipy_sparse(csr_type):
     assert tensor.lvl.lvl.ptr is not None
     np.testing.assert_array_equal(tensor.lvl.lvl.ptr.arr, csr.indptr)
 
-    scipy_tensor = finch.to_scipy(tensor)
+    scipy_tensor = to_scipy(tensor)
     np.testing.assert_array_equal(scipy_tensor.data, csr.data)
     np.testing.assert_array_equal(scipy_tensor.indices, csr.indices)
     np.testing.assert_array_equal(scipy_tensor.indptr, csr.indptr)
@@ -915,7 +916,7 @@ def test_asarray_scipy_coo(coo_type):
     np.testing.assert_array_equal(tensor.lvl.tbl[1].arr, coo.col)
     assert all(type(d) is np.int32 for d in tensor.lvl.coo_shape)
 
-    scipy_tensor = finch.to_scipy(tensor)
+    scipy_tensor = to_scipy(tensor)
     np.testing.assert_array_equal(scipy_tensor.data, coo.data)
     np.testing.assert_array_equal(scipy_tensor.row, coo.row)
     np.testing.assert_array_equal(scipy_tensor.col, coo.col)
@@ -944,7 +945,7 @@ def test_fiber_tensor_to_csr():
         )
     )
 
-    scipy_tensor = finch.to_scipy(tensor)
+    scipy_tensor = to_scipy(tensor)
 
     assert isinstance(scipy_tensor, scipy.sparse.csr_array)
     np.testing.assert_array_equal(scipy_tensor.data, data)
@@ -974,7 +975,7 @@ def test_fiber_tensor_to_coo():
         )
     )
 
-    scipy_tensor = finch.to_scipy(tensor)
+    scipy_tensor = to_scipy(tensor)
 
     assert isinstance(scipy_tensor, scipy.sparse.coo_array)
     np.testing.assert_array_equal(scipy_tensor.data, data)

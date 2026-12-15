@@ -12,6 +12,7 @@ from finch.autoschedule.formatter.formatter import DefaultLogicFormatter
 from finch.autoschedule.util import fuse_loop_order
 from finch.codegen import NumbaCompiler
 from finch.compile import CompilerMode, NotationCompiler
+from finch.interface.constructor import to_numpy
 from finch.tensor import BufferizedNDArray
 
 
@@ -68,5 +69,5 @@ def test_shape_checks_use_current_definition(executor):
         (result,) = executor(
             plan, {a: tensor(np.arange(3)), b: tensor(np.arange(size))}
         )
-        np.testing.assert_array_equal(result.to_numpy(), 2 * np.arange(size))
+        np.testing.assert_array_equal(to_numpy(result), 2 * np.arange(size))
     assert len(executor.cached_kernels) == 1

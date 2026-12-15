@@ -25,6 +25,7 @@ from finch.finch_logic import (
     QueryInto,
     Table,
 )
+from finch.interface.constructor import to_numpy
 from finch.tensor.bufferized_ndarray import (
     BufferizedNDArray,
 )
@@ -88,7 +89,7 @@ def test_generated_init_write(kind, init, compiler):
     )
     program = NotationGenerator()(capture.last_prgm, capture.last_bindings, {}, None)
     result = compiler()(program).main(*with_workspaces(program, *bindings.values()))
-    finch_assert_equal(result[0].to_numpy(), expected)
+    finch_assert_equal(to_numpy(result[0]), expected)
 
 
 def test_logic_compiler(file_regression):
@@ -150,12 +151,12 @@ def test_logic_compiler(file_regression):
     )
 
     expected = np.matmul(
-        bindings[HardAlias(name="A0")].to_numpy(),
-        bindings[HardAlias(name="A1")].to_numpy(),
+        to_numpy(bindings[HardAlias(name="A0")]),
+        to_numpy(bindings[HardAlias(name="A1")]),
         dtype=float,
     )
 
-    finch_assert_equal(result[0].to_numpy(), expected)
+    finch_assert_equal(to_numpy(result[0]), expected)
 
 
 def test_logic_compiler_inplace(file_regression):
@@ -212,10 +213,10 @@ def test_logic_compiler_inplace(file_regression):
         *with_workspaces(program, *bindings.values())
     )
 
-    expected = np.ones_like(bindings[HardAlias(name="A2")].to_numpy()) + np.matmul(
-        bindings[HardAlias(name="A0")].to_numpy(),
-        bindings[HardAlias(name="A1")].to_numpy(),
+    expected = np.ones_like(to_numpy(bindings[HardAlias(name="A2")])) + np.matmul(
+        to_numpy(bindings[HardAlias(name="A0")]),
+        to_numpy(bindings[HardAlias(name="A1")]),
         dtype=float,
     )
 
-    finch_assert_equal(result[0].to_numpy(), expected)
+    finch_assert_equal(to_numpy(result[0]), expected)

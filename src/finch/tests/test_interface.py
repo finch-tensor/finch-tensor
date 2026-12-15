@@ -12,6 +12,7 @@ import finch
 from finch import ffuncs
 from finch.algebra import ftype
 from finch.finch_logic import MapJoin, Query, Reorder
+from finch.interface.constructor import to_numpy, to_scipy
 
 from .conftest import finch_assert_allclose, finch_assert_equal
 
@@ -388,7 +389,7 @@ def test_asarray_existing_finch_tensors_pass_through():
 
 def test_asarray_scipy_csr_matrix():
     source = sps.csr_matrix(np.array([[1.0, 0.0, 2.0], [0.0, 3.0, 0.0]]))
-    result = finch.to_scipy(finch.asarray(source, copy=False))
+    result = to_scipy(finch.asarray(source, copy=False))
 
     np.testing.assert_array_equal(result.toarray(), source.toarray())
     assert np.shares_memory(result.data, source.data)
@@ -449,7 +450,7 @@ def test_array_object_metadata():
     assert x.size == 6
     assert x.to_device(None) is x
     assert x.to_device(finch.serial()) is x
-    finch_assert_equal(x.T, x.to_numpy().T)
+    finch_assert_equal(x.T, to_numpy(x).T)
 
     cpu_dev = finch.cpu("test", n=2)
     x_cpu = x.to_device(cpu_dev)
@@ -458,7 +459,7 @@ def test_array_object_metadata():
     assert finch.asarray(np.arange(3), device=cpu_dev).device == cpu_dev
 
     y = finch.asarray(np.arange(24).reshape(2, 3, 4))
-    finch_assert_equal(y.mT, np.swapaxes(y.to_numpy(), -1, -2))
+    finch_assert_equal(y.mT, np.swapaxes(to_numpy(y), -1, -2))
     with pytest.raises(ValueError):
         _ = y.T
     with pytest.raises(ValueError):
@@ -1116,7 +1117,7 @@ def test_linalg_outer_eager():
     result = finch.linalg.outer(a, b)
 
     assert not isinstance(result, finch.LazyTensor)
-    finch_assert_equal(result, np.outer(a.to_numpy(), b.to_numpy()))
+    finch_assert_equal(result, np.outer(to_numpy(a), to_numpy(b)))
 
 
 @pytest.mark.usefixtures("interpreter_scheduler")
@@ -1385,7 +1386,7 @@ def test_tensordot(a, b, axes, a_wrap, b_wrap):
         assert isinstance(result, finch.LazyTensor)
         result = finch.compute(result)
     finch_assert_allclose(result, expected)
-    assert result.to_numpy().dtype == expected.dtype
+    assert to_numpy(result).dtype == expected.dtype
 
 
 @pytest.mark.usefixtures("interpreter_scheduler")  # TODO: remove
@@ -1765,8 +1766,8 @@ def test_linalg_partial_sparse_eigen_kwargs():
     vals = finch.linalg.eigvalsh(x, k=2, rtol=1e-12)
     eig_vals, eig_vecs = finch.linalg.eigh(x, k=2, atol=1e-12)
 
-    finch_assert_allclose(np.sort(vals.to_numpy()), np.array([3.0, 4.0]))
-    finch_assert_allclose(np.sort(eig_vals.to_numpy()), np.array([3.0, 4.0]))
+    finch_assert_allclose(np.sort(to_numpy(vals)), np.array([3.0, 4.0]))
+    finch_assert_allclose(np.sort(to_numpy(eig_vals)), np.array([3.0, 4.0]))
     assert eig_vecs.shape == (4, 2)
 
 
@@ -1776,8 +1777,8 @@ def test_linalg_partial_sparse_svd_kwargs():
     vals = finch.linalg.svdvals(x, k=2, rtol=1e-12)
     u, s, vh = finch.linalg.svd(x, k=2, atol=1e-12)
 
-    finch_assert_allclose(np.sort(vals.to_numpy()), np.array([3.0, 4.0]))
-    finch_assert_allclose(np.sort(s.to_numpy()), np.array([3.0, 4.0]))
+    finch_assert_allclose(np.sort(to_numpy(vals)), np.array([3.0, 4.0]))
+    finch_assert_allclose(np.sort(to_numpy(s)), np.array([3.0, 4.0]))
     assert u.shape == (4, 2)
     assert vh.shape == (2, 4)
 
@@ -1802,8 +1803,8 @@ def test_linalg_partial_sparse_warns_when_combining_tolerances():
     with pytest.warns(RuntimeWarning, match="svdvals sparse fallback"):
         singular_vals = finch.linalg.svdvals(x, k=2, rtol=1e-12, atol=1e-12)
 
-    finch_assert_allclose(np.sort(eig_vals.to_numpy()), np.array([3.0, 4.0]))
-    finch_assert_allclose(np.sort(singular_vals.to_numpy()), np.array([3.0, 4.0]))
+    finch_assert_allclose(np.sort(to_numpy(eig_vals)), np.array([3.0, 4.0]))
+    finch_assert_allclose(np.sort(to_numpy(singular_vals)), np.array([3.0, 4.0]))
 
 
 def test_linalg_matrix_rank_accepts_atol():
@@ -1829,8 +1830,8 @@ def test_fft_eager_methods_use_numpy_fallback():
     finch_assert_allclose(finch.fft.fft(x), np.fft.fft(x))
     finch_assert_allclose(finch.fft.rfft(x), np.fft.rfft(x))
     finch_assert_allclose(finch.fft.fftfreq(4), np.fft.fftfreq(4))
-    assert finch.fft.fftfreq(4, dtype=finch.float32).to_numpy().dtype == np.float32
-    assert finch.fft.rfftfreq(4, dtype=finch.float32).to_numpy().dtype == np.float32
+    assert to_numpy(finch.fft.fftfreq(4, dtype=finch.float32)).dtype == np.float32
+    assert to_numpy(finch.fft.rfftfreq(4, dtype=finch.float32)).dtype == np.float32
 
 
 def test_new_eager_only_methods_warn_compute_lazy_operands():
@@ -2052,7 +2053,7 @@ def test_concat_axis_none_promotes_dtype():
     )
 
     result = finch.concat(arrays, axis=None)
-    expected = np.concatenate(tuple(array.to_numpy().reshape(-1) for array in arrays))
+    expected = np.concatenate(tuple(to_numpy(array).reshape(-1) for array in arrays))
 
     assert result.dtype == ftype(expected.dtype.type)
     finch_assert_equal(result, expected)
@@ -2074,7 +2075,7 @@ def test_concat_uses_first_fill_value():
     assert result.fill_value == a.fill_value
     result = finch.compute(result)
     assert result.fill_value == a.fill_value
-    finch_assert_equal(result, np.concatenate((a.to_numpy(), b.to_numpy()), axis=0))
+    finch_assert_equal(result, np.concatenate((to_numpy(a), to_numpy(b)), axis=0))
 
 
 def test_concat_rejects_mismatched_shapes():
@@ -2184,7 +2185,7 @@ def test_lazy_reshape_preserves_fill_value():
 
     assert result.fill_value == array.fill_value
     result = finch.compute(result)
-    finch_assert_equal(result, array.to_numpy().reshape((4,)))
+    finch_assert_equal(result, to_numpy(array).reshape((4,)))
 
 
 @pytest.mark.usefixtures("interpreter_scheduler")  # TODO: remove

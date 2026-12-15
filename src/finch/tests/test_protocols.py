@@ -25,6 +25,7 @@ from finch.autoschedule.tensor_stats.stats_interpreter import StatsInterpreter
 from finch.autoschedule.util import fuse_loop_order, push_fields, write_protocols
 from finch.codegen import CCompiler, MLIRCompiler, NumbaCompiler
 from finch.compile import CompilerMode, NotationCompiler, make_extent
+from finch.interface.constructor import to_numpy
 from finch.symbolic import PostOrderDFS
 from finch.tensor import dense, element, fiber_tensor, sparse_list
 from finch.tensor.masks import LoTriMaskFType
@@ -168,7 +169,7 @@ def test_protocol_lowering(compiler, protocol, lowered):
     assert f"{lowered}(" in str(program)
     bindings[out] = capture.last_bindings[out].construct((2,))
     (result,) = compiler()(program).main(*with_workspaces(program, *bindings.values()))
-    np.testing.assert_array_equal(result.to_numpy(), data_a @ data_b)
+    np.testing.assert_array_equal(to_numpy(result), data_a @ data_b)
 
 
 def coiterate_program(x, y, z, op, protocols, write=()):
@@ -422,7 +423,7 @@ def test_protocolize_states_the_default_protocols_of_levels():
     (result,) = NotationCompiler(loader)(program).main(
         *with_workspaces(program, *bindings.values())
     )
-    np.testing.assert_array_equal(result.to_numpy(), data_a @ data_b)
+    np.testing.assert_array_equal(to_numpy(result), data_a @ data_b)
 
 
 def test_tensors_support_protocols_in_each_dimension():

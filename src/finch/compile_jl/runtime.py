@@ -9,7 +9,8 @@ from typing import Any
 
 import numpy as np
 
-from finch.algebra import Tensor, TensorFType, to_numpy, to_scipy
+import finch
+from finch.algebra import Tensor, TensorFType
 from finch.algebra.fill import DynamicFillFType, is_static
 from finch.tensor import BufferizedNDArray, FiberTensorFType
 from finch.tensor.np_wrapper import NumPyWrapper
@@ -137,7 +138,7 @@ class JuliaOwnedTensor(OverrideTensor):
             return Scalar(self.item(), fill_value=self.fill_value, device=self.device)[
                 index
             ]
-        result = to_numpy(self._as_tensor())[index]
+        result = finch.interface.to_numpy(self._as_tensor())[index]
         if isinstance(result, np.ndarray):
             return BufferizedNDArray.from_numpy(
                 result,
@@ -147,7 +148,7 @@ class JuliaOwnedTensor(OverrideTensor):
         return Scalar(result, fill_value=self.fill_value, device=self.device)
 
     def to_numpy(self):
-        return to_numpy(self._as_tensor())
+        return finch.interface.to_numpy(self._as_tensor())
 
     def __array__(self, dtype=None, copy=None):
         out = np.asarray(self.to_numpy())
@@ -162,7 +163,7 @@ class JuliaOwnedTensor(OverrideTensor):
         return out
 
     def to_scipy(self):
-        return to_scipy(self._as_tensor())
+        return finch.interface.to_scipy(self._as_tensor())
 
 
 @dataclass(frozen=True)
@@ -306,7 +307,7 @@ class DefaultFinchJLRuntime(FinchJLRuntime):
         tensor: Tensor, pin_fill: bool = False
     ) -> _TranslationCacheKey:
         if isinstance(tensor, BufferizedNDArray):
-            array = to_numpy(tensor)
+            array = finch.interface.to_numpy(tensor)
             return _TranslationCacheKey(
                 pin_fill,
                 "numpy",

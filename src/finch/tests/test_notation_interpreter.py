@@ -28,6 +28,7 @@ from finch.finch_notation import (  # noqa: F401
     Update,
     Variable,
 )
+from finch.interface.constructor import to_numpy
 
 from .conftest import finch_assert_equal
 
@@ -233,4 +234,4 @@ def test_count_nonfill_vector(a):
 
     mod = ntn.NotationInterpreter()(prgm)
     cnt = mod.count_nonfill_vector(a)
-    assert cnt == np.count_nonzero(a.to_numpy())
+    assert cnt == np.count_nonzero(to_numpy(a))

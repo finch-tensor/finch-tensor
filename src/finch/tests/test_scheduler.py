@@ -44,6 +44,7 @@ from finch.finch_logic import (
     Reorder,
     Table,
 )
+from finch.interface.constructor import to_numpy
 from finch.symbolic.gensym import _sg
 
 from .conftest import reset_name_counts
@@ -577,7 +578,7 @@ def test_scheduler_scopes_reduced_fields(scheduler):
     # The sum of t is 16 wherever it is used, though it reduces j and k.
     total = Aggregate(add, zero, t, (j, k))
     prgm = Aggregate(add, zero, MapJoin(mul, (total, t)), (j, k))
-    assert float(scheduler(prgm).tns.to_numpy()) == 256.0
+    assert float(to_numpy(scheduler(prgm).tns)) == 256.0
 
 
 def test_scoped_form_requires_reduced_fields_to_be_unique():

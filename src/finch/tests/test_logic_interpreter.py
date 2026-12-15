@@ -23,6 +23,7 @@ from finch.finch_logic import (
     Table,
     TableValue,
 )
+from finch.interface.constructor import to_numpy
 
 from .conftest import finch_assert_equal
 
@@ -71,9 +72,9 @@ def test_matrix_multiplication(a, b):
 
     result = LogicInterpreter()(p)[0]
 
-    expected = np.matmul(a.to_numpy(), b.to_numpy())
+    expected = np.matmul(to_numpy(a), to_numpy(b))
 
-    assert (result.to_numpy() == expected).all()
+    assert (to_numpy(result) == expected).all()
 
 
 def test_plan_repr():
@@ -149,7 +150,7 @@ def test_materialize():
         np.array([[((1 + 1) * 1), ((2 + 1) * 2)], [((3 + 1) * 3), ((4 + 1) * 4)]])
     )
 
-    assert (result.to_numpy() == expected.to_numpy()).all()
+    assert (to_numpy(result) == to_numpy(expected)).all()
     finch_assert_equal(C, ft.asarray(np.array([[1, 1], [1, 1]])))
 
 

@@ -12,6 +12,7 @@ from typing import Any, overload
 import numpy as np
 from numpy.lib.array_utils import normalize_axis_index, normalize_axis_tuple
 
+import finch
 from finch import finch_einsum as ein
 from finch.algebra import (
     AbstractFill,
@@ -1923,7 +1924,9 @@ def diag(x, /, *, k: int = 0) -> LazyTensor:
     if x.ndim in (1, 2):
         from .fuse import compute
 
-        return defer(np.ascontiguousarray(np.diag(compute(x).to_numpy(), k=k)))
+        return defer(
+            np.ascontiguousarray(np.diag(finch.interface.to_numpy(compute(x)), k=k))
+        )
     raise ValueError(f"x must be a 1D or 2D array, got {x.ndim}D array")
 
 
@@ -1936,7 +1939,7 @@ def diagonal(x, /, *, offset: int = 0) -> LazyTensor:
     return defer(
         np.ascontiguousarray(
             np.diagonal(
-                compute(x).to_numpy(),
+                finch.interface.to_numpy(compute(x)),
                 offset=offset,
                 axis1=-2,
                 axis2=-1,

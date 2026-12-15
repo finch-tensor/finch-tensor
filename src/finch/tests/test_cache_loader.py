@@ -22,6 +22,7 @@ from finch.finch_logic import (
     Table,
 )
 from finch.finch_logic.interpreter import MockLogicLoader
+from finch.interface.constructor import to_numpy
 from finch.util.logging import LOG_LOGIC_POST_OPT
 
 logger = logging.LoggerAdapter(logging.getLogger(__name__), extra=LOG_LOGIC_POST_OPT)
@@ -50,7 +51,7 @@ def test_logic_cache_embeddings_norms_linf():
     data_1 = ft.asarray(np.ones((10, 10)))
     data_2 = ft.asarray(np.eye(10))
     data_3 = ft.asarray(np.zeros((10, 10)))
-    data_3.to_numpy()[0, 0] = 1.0
+    to_numpy(data_3)[0, 0] = 1.0
 
     # ------------------------ Simple plan ---------------------------------
 
@@ -137,7 +138,7 @@ def test_logic_cache_embeddings_norms_l1():
     data_1 = ft.asarray(np.ones((10, 10)))
     data_2 = ft.asarray(np.eye(10))
     data_3 = ft.asarray(np.zeros((10, 10)))
-    data_3.to_numpy()[0, 0] = 1.0
+    to_numpy(data_3)[0, 0] = 1.0
 
     # --------------- Simple plan -------------------------
 
@@ -224,7 +225,7 @@ def test_logic_cache_embeddings_norms_l2():
     data_1 = ft.asarray(np.ones((10, 10)))
     data_2 = ft.asarray(np.eye(10))
     data_3 = ft.asarray(np.zeros((10, 10)))
-    data_3.to_numpy()[0, 0] = 1.0
+    to_numpy(data_3)[0, 0] = 1.0
 
     # ---------- Simple plan ---------------
 

@@ -32,6 +32,7 @@ from finch.codegen.mlir_codegen.mlir import MLIROperator, mlir_binary_function_c
 from finch.codegen.numba_codegen.numba import NumbaOperator
 from finch.compile import NotationCompiler
 from finch.finch_assembly.type_checker import AssemblyTypeChecker
+from finch.interface.constructor import to_numpy
 
 
 @pytest.fixture
@@ -458,7 +459,7 @@ def test_logic_lowering_preserves_literal_callee(compiler, fill):
     program = NotationGenerator()(capture.last_prgm, bindings, {}, None)
     module = compiler(program)
     module.main(src, out)
-    np.testing.assert_array_equal(out.to_numpy(), np.where(values == fill, 9, values))
+    np.testing.assert_array_equal(to_numpy(out), np.where(values == fill, 9, values))
 
 
 @pytest.mark.parametrize("ir", [asm, ntn])

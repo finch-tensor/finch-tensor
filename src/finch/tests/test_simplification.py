@@ -28,6 +28,7 @@ from finch.finch_assembly import (
 from finch.finch_logic import LogicSimplify
 from finch.finch_logic.simplification import simplify_logic, unwrap_literal
 from finch.finch_notation.interpreter import NotationInterpreter
+from finch.interface.constructor import to_numpy
 from finch.symbolic import UnvalidatedForm
 from finch.symbolic.rewriters import Chain, Fixpoint, PostWalk, Rewrite
 from finch.symbolic.simplification import simplify_rules
@@ -381,7 +382,7 @@ def test_logic_simplify_preserves_untyped_identity_operands(build, ids):
     capture, ctx = _capturing_scheduler()
     out = finch.compute(build(finch.defer(x)), ctx=ctx)
 
-    np.testing.assert_array_equal(out.to_numpy(), arr)
+    np.testing.assert_array_equal(to_numpy(out), arr)
     assert _mapjoins(capture.last_prgm)
 
 
@@ -401,7 +402,7 @@ def test_logic_simplify_preserves_boolean_conversion(
         else (x, ConstantScalar(identity))
     )
     capture, ctx = _capturing_scheduler()
-    out = finch.compute(op(*args), ctx=ctx).to_numpy()
+    out = to_numpy(finch.compute(op(*args), ctx=ctx))
 
     np.testing.assert_array_equal(out, arr.astype(bool))
     assert out.dtype == np.dtype(bool)
@@ -419,8 +420,8 @@ def test_logic_simplify_leaves_annihilators_to_notation():
     capture, ctx = _capturing_scheduler()
     out = finch.compute(finch.defer(x) * ConstantScalar(0), ctx=ctx)
 
-    assert out.to_numpy().shape == arr.shape
-    np.testing.assert_array_equal(out.to_numpy(), arr * 0)
+    assert to_numpy(out).shape == arr.shape
+    np.testing.assert_array_equal(to_numpy(out), arr * 0)
     assert _mapjoins(capture.last_prgm)
 
 
@@ -463,7 +464,7 @@ def _assembly_for(build):
     )
     arr = np.arange(6, dtype=np.int64).reshape(2, 3)
     out = finch.compute(build(finch.defer(finch.asarray(arr)), arr), ctx=ctx)
-    return str(capture.last), out.to_numpy(), arr
+    return str(capture.last), to_numpy(out), arr
 
 
 def test_annihilator_empties_the_loop_body():
