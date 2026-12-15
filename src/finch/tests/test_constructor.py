@@ -14,8 +14,16 @@ from finch.interface.constructor import (
     to_numpy,
     to_scipy,
 )
+from finch.tensor.scalar import Scalar
 
 from .conftest import finch_assert_equal
+
+
+def test_to_numpy_scalar():
+    actual = to_numpy(Scalar(np.int64(0)))
+
+    np.testing.assert_array_equal(actual, np.int64(0))
+    assert actual.shape == ()
 
 
 @pytest.mark.parametrize(

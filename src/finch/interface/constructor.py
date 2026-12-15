@@ -93,6 +93,8 @@ def to_numpy(tensor) -> np.ndarray:
         return tensor.to_numpy()
     if isinstance(tensor, Buffer):
         return tensor.to_numpy()
+    if isinstance(tensor, Scalar):
+        return np.asarray(tensor.val)
 
     if is_dense_chain(tensor.lvl):
         flat = to_numpy(tensor.lvl.val)

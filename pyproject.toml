@@ -27,7 +27,6 @@ test = [
     "pytest>=7.4.4",
     "pytest-json-report>=1.5.0",
     "hypothesis>=6.130.5",
-    "ndindex>=1.8,<2",
     "pre-commit>=3.6.0,<5",
     "pytest-cov>=4.1.0",
     "pytest-xdist>=3.8.0,<4",
@@ -201,6 +200,9 @@ env = { NPY_TO_BINSPARSE = "python $PIXI_PROJECT_ROOT/test/compliance/framework.
 depends-on = [{task = "compliance-suite", environment = "test"}]
 default-environment = "test"
 
+[tool.pixi.feature.test.dependencies]
+ndindex = ">=1.8,<2"
+
 [tool.pixi.feature.docs.tasks.serve-docs]
 cmd = "zensical serve --strict"
 default-environment = "docs"
@@ -248,7 +250,7 @@ index-url = "https://pypi.org/simple"
 find-links = [{ url = "https://llvm.github.io/eudsl" }]
 
 [tool.pixi.feature.mlir.pypi-dependencies]
-mlir-python-bindings = "*"
+mlir-python-bindings = "==20261117+c7014922f"
 
 [tool.pixi.feature.pre-commit.dependencies]
 prek = "*"
