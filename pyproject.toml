@@ -1,7 +1,7 @@
 [project]
 name = "finch-tensor"
 description = "Sparse tensor programming in pure-Python."
-version = "0.8.0"
+version = "0.7.0"
 readme = "README.md"
 authors = [{name = "Willow Ahrens", email = "willow.marie.ahrens@gmail.com"}]
 requires-python = '>=3.11,<4'
