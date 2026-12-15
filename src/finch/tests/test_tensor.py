@@ -83,6 +83,12 @@ def test_fiber_tensor_from_numpy(shape):
     np.testing.assert_array_equal(finch.to_numpy(tensor), arr)
 
 
+def test_fiber_tensor_format_constructs_without_conversion_methods():
+    tensor = fiber_tensor(element(0, finch.int32)).construct(())
+
+    assert isinstance(tensor, FiberTensor)
+
+
 def test_fiber_tensor_from_numpy_converts_dtype_without_reformat():
     arr = np.arange(6, dtype=np.int32).reshape((2, 3))
     fmt = fiber_tensor(dense(dense(element(7.0, finch.float64))))
