@@ -276,7 +276,7 @@ def test_workspacer_accumulates_rows_in_a_workspace():
         NumbaCompiler(), ctx_transforms=(LowerPackedStructSlots(), AssemblySimplify())
     )
     (result,) = compiler(program).main(*bindings)
-    assert abs(result.to_scipy() - csr_a @ csr_b).max() < 1e-12
+    assert abs(fl.to_scipy(result) - csr_a @ csr_b).max() < 1e-12
 
 
 def test_workspacer_needs_a_field_written_in_order():
@@ -511,8 +511,8 @@ def test_workspacer_accumulates_row_sums_which_merge_into_one_pass():
         for var, fmt in capture.last_bindings.items()
     ]
     result_s, result_t = compiler(program).main(*args)
-    np.testing.assert_allclose(result_s.to_numpy(), data.sum(axis=1))
-    np.testing.assert_allclose(result_t.to_numpy(), (data * data).sum(axis=1))
+    np.testing.assert_allclose(fl.to_numpy(result_s), data.sum(axis=1))
+    np.testing.assert_allclose(fl.to_numpy(result_t), (data * data).sum(axis=1))
 
 
 def test_add_reformat_copies_an_input_before_the_program():

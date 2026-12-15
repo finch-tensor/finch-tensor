@@ -1150,10 +1150,12 @@ def sign(x):
 def _flatten_for_concat(array):
     array = lazy.asarray(array)
     size = functools.reduce(operator.mul, array.shape, 1)
-    if hasattr(array, "reshape"):
-        return array.reshape((size,))
-    if hasattr(array, "to_numpy"):
-        return lazy.asarray(np.asarray(array.to_numpy()).reshape((size,)))
+    reshape = getattr(array, "reshape", None)
+    if callable(reshape):
+        return reshape((size,))
+    to_numpy = getattr(array, "to_numpy", None)
+    if callable(to_numpy):
+        return lazy.asarray(np.asarray(to_numpy()).reshape((size,)))
     return lazy.asarray(np.asarray(array).reshape((size,)))
 
 

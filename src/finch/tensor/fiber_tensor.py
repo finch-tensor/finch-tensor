@@ -102,20 +102,10 @@ class FiberTensor(OverrideTensor):
     def buffer_factory(self):
         return self.lvl.buffer_factory
 
-    def to_numpy(self) -> np.ndarray:
-        from finch.interface.constructor import to_numpy
-
-        return to_numpy(self)
-
-    def to_scipy(self):
-        from finch.interface.constructor import to_scipy
-
-        return to_scipy(self)
-
     def item(self):
         if self.ndim != 0:
             raise ValueError("Cannot convert non-scalar tensor to Python scalar.")
-        return self.to_numpy().item()
+        return self.val.to_numpy().item()
 
 
 @dataclass(unsafe_hash=True)

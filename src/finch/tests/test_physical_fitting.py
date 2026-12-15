@@ -39,6 +39,7 @@ from finch.finch_logic import (
     Table,
     parse_logic,
 )
+from finch.interface.constructor import to_numpy
 from finch.symbolic import PostOrderDFS
 from scripts.fitting import physical_bases
 from scripts.fitting.generation import (
@@ -225,7 +226,7 @@ def test_timing_runs_the_resolved_programs(tmp_path):
     }
     expected = (sparse[A] @ sparse[B]).toarray()
     dense = reformat(result, [DenseLevelOption(), DenseLevelOption()])
-    np.testing.assert_allclose(dense.to_numpy(), expected)
+    np.testing.assert_allclose(to_numpy(dense), expected)
 
 
 def test_stratified_rows_are_those_of_the_loop_basis_under_any_cutoff():

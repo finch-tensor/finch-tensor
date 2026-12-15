@@ -172,7 +172,7 @@ def test_a_dense_matrix_is_copied_into_dense_levels():
     )
     fmt = capture.last_bindings[B]
     assert [option.kind for option in level_options(fmt) or ()] == ["dense", "dense"]
-    np.testing.assert_array_equal(fmt.construct((2, 3)).to_numpy(), np.zeros((2, 3)))
+    np.testing.assert_array_equal(fl.to_numpy(fmt.construct((2, 3))), np.zeros((2, 3)))
 
 
 def test_an_output_read_on_its_own_is_stored_as_sparse_as_its_entries():

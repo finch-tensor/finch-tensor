@@ -388,7 +388,7 @@ def test_asarray_existing_finch_tensors_pass_through():
 
 def test_asarray_scipy_csr_matrix():
     source = sps.csr_matrix(np.array([[1.0, 0.0, 2.0], [0.0, 3.0, 0.0]]))
-    result = finch.asarray(source, copy=False).to_scipy()
+    result = finch.to_scipy(finch.asarray(source, copy=False))
 
     np.testing.assert_array_equal(result.toarray(), source.toarray())
     assert np.shares_memory(result.data, source.data)

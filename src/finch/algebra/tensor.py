@@ -18,6 +18,10 @@ if TYPE_CHECKING:
 def to_numpy(x):
     if hasattr(x, "to_numpy"):
         x = x.to_numpy()
+    elif hasattr(x, "ftype"):
+        from finch.interface.constructor import to_numpy as constructor_to_numpy
+
+        return constructor_to_numpy(x)
     if sps.issparse(x):
         return x.toarray()
     return np.asarray(x)
@@ -26,6 +30,10 @@ def to_numpy(x):
 def to_scipy(x):
     if hasattr(x, "to_scipy"):
         return x.to_scipy()
+    if hasattr(x, "ftype"):
+        from finch.interface.constructor import to_scipy as constructor_to_scipy
+
+        return constructor_to_scipy(x)
     if sps.issparse(x):
         return x
     raise NotImplementedError(f"{type(x).__name__} does not support to_scipy.")
@@ -234,14 +242,4 @@ class Tensor(FTyped[TensorFType[FT]], ABC):
         needs the underlying Python scalar value. Implementations should raise
         `ValueError` when called on a non-scalar tensor.
         """
-        ...
-
-    @abstractmethod
-    def to_numpy(self):
-        """Convert the tensor to a NumPy representation."""
-        ...
-
-    @abstractmethod
-    def to_scipy(self):
-        """Convert the tensor to a SciPy sparse representation."""
         ...

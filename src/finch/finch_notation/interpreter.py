@@ -12,6 +12,7 @@ from finch.algebra import (
     TensorFType,
     fisinstance,
     ftype,
+    to_numpy,
 )
 from finch.symbolic import CompilerMode, ScopedDict, UnvalidatedForm
 
@@ -158,7 +159,7 @@ class TensorView(Tensor[FT]):
         return self.unwrap()
 
     def to_numpy(self):
-        return np.asarray(self.tns.to_numpy())[self.idxs]
+        return np.asarray(to_numpy(self.tns))[self.idxs]
 
     def to_scipy(self):
         raise NotImplementedError(f"{type(self).__name__} does not support to_scipy.")

@@ -31,6 +31,7 @@ from finch.algebra import (
     init_value,
     is_static,
     normalize_device,
+    np_dtype,
     resolve_fill,
     result_type,
     return_type,
@@ -38,7 +39,6 @@ from finch.algebra import (
 from finch.algebra.algebra import is_specializable_value
 from finch.algebra.ftypes import (
     FDTypeBoolean,
-    np_dtype,
 )
 from finch.autoschedule.tensor_stats import StatsInterpreter
 from finch.finch_logic import (
@@ -58,7 +58,7 @@ from finch.finch_logic import (
     Table,
     TensorStats,
 )
-from finch.interface.constructor import asarray
+from finch.interface.array_conversion import asarray
 from finch.symbolic import gensym
 from finch.tensor import (
     EyeTensor,

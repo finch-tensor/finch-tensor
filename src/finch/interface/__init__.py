@@ -3,11 +3,14 @@ from finch.tensor.np_wrapper import NumPyFType, NumPyWrapper
 from finch.tensor.scalar import Scalar, ScalarFType
 
 from . import fft, linalg
-from .constructor import (
-    asarray,
+from .array_conversion import (
     from_numpy,
     from_pydata,
     from_scipy,
+)
+from .constructor import (
+    asarray,
+    reformat,
     to_numpy,
     to_scipy,
 )

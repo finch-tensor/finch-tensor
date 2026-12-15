@@ -530,7 +530,7 @@ def test_gustavson_matmul_regression(file_regression, monkeypatch):
     assert declare_depths(program) == {"w": [1], "c": [0]}
     asm_program = NotationCompiler(Reflector())(program)  # ty: ignore[invalid-argument-type]
     (result,) = NumbaCompiler()(asm_program).main(*bindings.values())
-    np.testing.assert_array_equal(result.to_scipy().toarray(), data_a @ data_b)
+    np.testing.assert_array_equal(ft.to_scipy(result).toarray(), data_a @ data_b)
     file_regression.check(str(NumbaGenerator()(asm_program)), extension=".py")
 
 

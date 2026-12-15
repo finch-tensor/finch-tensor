@@ -14,6 +14,7 @@ from finch.codegen.mlir_codegen import MLIRGenerator
 from finch.codegen.numba_codegen import NumbaCompiler, NumbaGenerator
 from finch.compile import CompilerMode, NotationCompiler, make_extent
 from finch.compile.lower import AssemblyGenerator
+from finch.interface.constructor import to_numpy
 from finch.symbolic import PostOrderDFS
 from finch.tensor import (
     BufferizedNDArray,
@@ -96,7 +97,7 @@ def test_safe_unfurl_bounds(tensor, loader, mode):
     kernel = NotationCompiler(loader(), mode=mode)(program).sum_range
     for start, end in [(0, 6), (1, 5), (2, 3)]:
         assert kernel(tensor, np.intp(start), np.intp(end)) == sum(
-            tensor.to_numpy()[start:end]
+            to_numpy(tensor)[start:end]
         )
     for start, end in [(-1, 2), (1, 7)]:
         with pytest.raises(AssertionError, match="Finch assertion failed"):

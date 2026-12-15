@@ -31,7 +31,7 @@ from finch.finch_logic import (
     QueryInto,
     Table,
 )
-from finch.interface.constructor import from_scipy
+from finch.interface.constructor import from_scipy, to_scipy
 from finch.symbolic import PostOrderDFS
 from finch.tensor import BufferizedNDArray
 
@@ -418,7 +418,7 @@ def test_sparse_transpose(compiler):
     CompilerFormLowerer(capture)(plan, {A: source.ftype, C: output.ftype}, {}, None)
     program = NotationGenerator()(capture.last_prgm, capture.last_bindings, {}, None)
     result = compiler()(program).main(*with_workspaces(program, source, output))
-    finch_assert_equal(result[0].to_scipy().toarray(), data.T)
+    finch_assert_equal(to_scipy(result[0]).toarray(), data.T)
 
 
 @pytest.mark.parametrize("form", [LoopOrderedForm, FormattedForm])
