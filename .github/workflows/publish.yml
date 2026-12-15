@@ -17,9 +17,6 @@ jobs:
           python-version: '3.x'
       - name: Install dependencies
         run: pip install build
-      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
-        with:
-          pixi-version: v0.84.2
       - name: Get version
         run: |
             VERSION=$(python -c 'import tomllib; print("v" + tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
@@ -31,8 +28,6 @@ jobs:
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           skip-existing: true
-      - name: Build and publish to Prefix.dev
-        run: pixi publish --target-channel https://prefix.dev/finch-tensor
       - name: Create a Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
