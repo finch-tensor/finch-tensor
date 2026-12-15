@@ -198,34 +198,6 @@ COMPILE_MLIR = LogicNormalizer(
     )
 )
 
-COMPILE_MLIR_GALLEY = LogicNormalizer(
-    LogicExecutor(
-        GalleyLogicFactorizer(
-            LogicSimplify(
-                DefaultLoopOrderer(
-                    DefaultLogicWorkspacer(
-                        LogicFuseMerger(
-                            DefaultLogicFormatter(
-                                CompilerFormLowerer(
-                                    LogicCompiler(
-                                        NotationCompiler(
-                                            MLIRCompiler(),
-                                            ctx_transforms=(
-                                                LowerPackedStructSlots(),
-                                                AssemblySimplify(),
-                                            ),
-                                        )
-                                    )
-                                )
-                            )
-                        )
-                    )
-                )
-            )
-        )
-    )
-)
-
 COMPILE_C = LogicNormalizer(
     LogicExecutor(
         DefaultLogicFactorizer(
@@ -252,34 +224,6 @@ COMPILE_C = LogicNormalizer(
             )
         ),
         cache=True,
-    )
-)
-
-COMPILE_C_GALLEY = LogicNormalizer(
-    LogicExecutor(
-        GalleyLogicFactorizer(
-            LogicSimplify(
-                DefaultLoopOrderer(
-                    DefaultLogicWorkspacer(
-                        LogicFuseMerger(
-                            DefaultLogicFormatter(
-                                CompilerFormLowerer(
-                                    LogicCompiler(
-                                        NotationCompiler(
-                                            CCompiler(),
-                                            ctx_transforms=(
-                                                LowerPackedStructSlots(),
-                                                AssemblySimplify(),
-                                            ),
-                                        )
-                                    )
-                                )
-                            )
-                        )
-                    )
-                )
-            )
-        )
     )
 )
 
