@@ -177,7 +177,7 @@ depends-on = [{task = "compile", environment = "benchmark-julia"}]
 default-environment = "benchmark-julia"
 
 [tool.pixi.feature.test.tasks.type-check]
-cmd = "python -c 'import subprocess, sys; subprocess.run([\"ty\", \"check\", \"--python\", sys.executable], check=True)'"
+cmd = 'ty check'
 default-environment = "test"
 
 [tool.pixi.feature.test.tasks.test-array-api]
