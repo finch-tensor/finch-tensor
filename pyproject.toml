@@ -1,7 +1,7 @@
 [project]
 name = "finch-tensor"
 description = "Sparse tensor programming in pure-Python."
-version = "0.7.0"
+version = "0.8.0"
 readme = "README.md"
 authors = [{name = "Willow Ahrens", email = "willow.marie.ahrens@gmail.com"}]
 requires-python = '>=3.11,<4'
@@ -79,7 +79,6 @@ requires-pixi = ">=0.72.0"
 
 [tool.pixi.package.build.backend]
 name = "pixi-build-python"
-version = "*"
 
 [tool.pixi.package.build.config]
 ignore-pypi-mapping = false
@@ -91,7 +90,8 @@ test = { features = ["test"], solve-group = "default" }
 test-c = { features = ["test", "c"], solve-group = "default" }
 test-mlir = { features = ["test", "mlir"], solve-group = "mlir" }
 mindeps = { features = ["test", "mindeps"], solve-group = "mindeps" }
-benchmark = { features = ["test", "benchmark"], solve-group = "default" }
+benchmark = { features = ["test", "benchmark", "c"], solve-group = "default" }
+benchmark-mlir = { features = ["test", "benchmark", "mlir"], solve-group = "mlir" }
 c = { features = ["c"], solve-group = "default" }
 mlir = { features = ["mlir"], solve-group = "mlir" }
 c-gcc = { features = ["c-gcc"], solve-group = "default" }
@@ -106,7 +106,7 @@ pre-commit = { features = ["pre-commit"], no-default-feature = true }
 # default feature definition
 
 [tool.pixi.dependencies]
-finch-tensor.path = "."
+finch-tensor = { path = "." }
 h5py = ">=3.16.0,<4"
 
 [tool.pixi.target.macos-arm64.dependencies]
@@ -166,6 +166,11 @@ default-environment = "test-julia"
 cmd = "pytest --codspeed benchmarks/"
 depends-on = [{task = "compile", environment = "benchmark"}]
 default-environment = "benchmark"
+
+[tool.pixi.feature.mlir.tasks.benchmark-mlir]
+cmd = "pytest --codspeed benchmarks/ -m mlir_backend"
+depends-on = [{task = "compile", environment = "benchmark-mlir"}]
+default-environment = "benchmark-mlir"
 
 [tool.pixi.feature.julia.tasks.benchmark-julia]
 cmd = "pytest --codspeed-mode walltime benchmarks/test_julia_boeing.py benchmarks/test_julia_bellman_ford.py benchmarks/test_julia_interop.py benchmarks/test_galley.py"
@@ -246,17 +251,17 @@ find-links = [{ url = "https://llvm.github.io/eudsl" }]
 mlir-python-bindings = "*"
 
 [tool.pixi.feature.pre-commit.dependencies]
-pre-commit = "*"
+prek = "*"
 
 [tool.pixi.feature.pre-commit.tasks]
-pre-commit-install = "pre-commit install"
+pre-commit-install = "prek install -f"
 
 [tool.pixi.feature.pre-commit.tasks.pre-commit]
 args = [
     { arg = "skip", default = "" },
 ]
 env = { "SKIP" = "{{ skip }}" }
-cmd = "pre-commit run -a"
+cmd = "prek run -a"
 
 
 [tool.ruff]
@@ -293,8 +298,8 @@ include = ["src"]
 exclude = ["**/reference"]
 
 [tool.ty.rules]
-invalid-method-override = "ignore"
-unresolved-import = "ignore"
+incompatible-method-override = "ignore"
+import-not-found = "ignore"
 blanket-ignore-comment = "error"
 unused-type-ignore-comment = "error"
 unused-ignore-comment = "error"

@@ -1,0 +1,129 @@
+name: Autoreview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+jobs:
+  autoreview:
+    # Required check. Applying an "autoreview(<name>)" label reviews the PR and
+    # removes the label; any other event only checks that the PR has a review.
+    # Only people with triage access or more can apply labels. Forks get no
+    # secrets, so it can't review their PRs.
+    name: Autoreview
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: read
+      actions: read
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      LABEL: ${{ github.event.label.name }}
+      REVIEW: ${{ github.event.action == 'labeled' && startsWith(github.event.label.name, 'autoreview(') }}
+    steps:
+      - name: Check for an earlier review
+        if: env.REVIEW != 'true'
+        run: |
+          reviewed=$(gh api "repos/$REPO/issues/$PR/comments" --paginate --jq '.[]
+            | select(.user.type == "Bot" and (.body | startswith("## Code review")))
+            | .id')
+          if [ -z "$reviewed" ]; then
+            echo "::error::Apply an \"autoreview(<name>)\" label to this PR to request a review, e.g. \"autoreview(willow)\"."
+            exit 1
+          fi
+
+      - name: Find the requested bot
+        id: bot
+        if: env.REVIEW == 'true'
+        run: |
+          if ! [[ $LABEL =~ ^autoreview\(([a-z0-9]+)\)$ ]]; then
+            echo "::error::\"$LABEL\" isn't a review bot label. Bot names use lowercase letters and digits."
+            exit 1
+          fi
+          echo "name=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+
+      - if: env.REVIEW == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - if: env.REVIEW == 'true'
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+        with:
+          # Each bot reviews with its owner's Claude subscription. One line per
+          # bot; see "Adding a review bot" in CONTRIBUTING.md.
+          claude_code_oauth_token: >-
+            ${{ steps.bot.outputs.name == 'willow' && secrets.CLAUDE_CODE_OAUTH_TOKEN_WILLOW
+            || '' }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Review this pull request yourself and completely. Do not start subagents
+            and do not wait for anything: the run ends as soon as you answer.
+            You cannot run code or tests: review by reading the diff and the
+            checkout.
+
+            1.  Read title and description with `gh pr view` and the full diff
+                with `gh pr diff`. You may read files in the checkout for context.
+            2.  Read CONTRIBUTING.md
+            3.  Check whether the PR meets the minimum requirements for PRs laid
+                out in CONTRIBUTING.md, with appropriate description, summary,
+                intended benefit, tests, documentation, linked issues, etc.
+            4.  Read AGENTS.md
+            5.  Check whether the PR meets the style guide laid out in AGENTS.md
+            6.  After you have considered the wider context, you should write a
+                concise description of what the PR changes in the library and
+                what its intended benefit is.
+            7.  Consider any existing functionality that the change may have
+                broken, and check that tests in the PR or the repository
+                exercise it.
+            8.  Check that the PR's tests demonstrate the intended benefit, not
+                only that the code runs (e.g. a test that the new rewrite
+                results in better code, a benchmark that shows the parallel
+                implementation's speedup).
+            9.  We would like PRs with minimal changes.
+                a.  Consider whether the code changes are the minimal necessary
+                    set of changes to achieve the goal. If not, note places in
+                    the PR which do not appear to support the goal.
+                b.  If the PR appears to be solving multiple problems at a time,
+                    suggest a strategy for splitting the PR into a stack of
+                    smaller PRs.
+                c.  Search for other places in the code that provide similar
+                    functionality to the changes in this PR and point out
+                    overlap.
+                d.  Prefer end-to-end tests. Examine the new tests and determine
+                    which tests are least useful to the repository on the whole.
+            10. Screen for malicious code to exploit security vulnerabilities or
+                expose secrets.
+            11. Verify every finding against the code again. If unsure, drop it.
+            12. Post each finding as an inline comment with
+                `mcp__github_inline_comment__create_inline_comment` and `confirmed: true`.
+                Only report high-confidence findings:
+                - code that will definitely fail, throw or compute wrong results
+                - security issues in the changed code
+                - an intended benefit that is not demonstrated
+                - clear violations of a rule in `AGENTS.md` or `CONTRIBUTING.md`
+                  you can quote
+                Do not report style, taste, guesses or issues that existed before.
+            13. Always finish with exactly one `gh pr comment`, also without findings:
+                a `## Code review by autoreview(${{ steps.bot.outputs.name }})` heading, one sentence per finding or "No findings.",
+                and one line on what you checked.
+
+
+          claude_args: |
+            --model opus
+            --allowedTools "Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),mcp__github_inline_comment__create_inline_comment"
+
+      - name: Remove the label
+        # Lets someone apply it again to request another review.
+        if: always() && env.REVIEW == 'true'
+        run: |
+          gh api -X DELETE "repos/$REPO/issues/$PR/labels/$(jq -rn --arg l "$LABEL" '$l | @uri')"

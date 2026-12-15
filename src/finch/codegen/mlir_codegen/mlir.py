@@ -1148,28 +1148,28 @@ class MLIRBufferFType(BufferFType, MLIRArgumentFType, ABC):
     """
 
     @abstractmethod
-    def mlir_length(self, ctx: MLIRContext, buffer):
+    def mlir_length(self, ctx: MLIRContext, buf):
+        """
+        Return MLIR code which gets the length of a named buffer.
+        """
+        ...
+
+    @abstractmethod
+    def mlir_load(self, ctx: MLIRContext, buf, idx):
         """
         Return MLIR code which loads a named buffer at the given index.
         """
         ...
 
     @abstractmethod
-    def mlir_load(self, ctx: MLIRContext, buffer, index):
-        """
-        Return MLIR code which loads a named buffer at the given index.
-        """
-        ...
-
-    @abstractmethod
-    def mlir_store(self, ctx: MLIRContext, buffer, index, value=None):
+    def mlir_store(self, ctx: MLIRContext, buf, idx, value=None):
         """
         Return MLIR code which stores a named buffer to the given index.
         """
         ...
 
     @abstractmethod
-    def mlir_resize(self, ctx: MLIRContext, buffer, new_length):
+    def mlir_resize(self, ctx: MLIRContext, buf, new_len):
         """Resize a buffer and store its updated descriptor in the slot box."""
         ...
 
@@ -1359,6 +1359,13 @@ class MLIRContext(Context):
                 message = json.dumps(f"Finch assertion failed: {exp}")
                 self.exec(f"{feed}cf.assert {condition}, {message}")
                 return None
+            case asm.Literal(tuple() as value):
+                # Such as the strides of a 1-D output, which are set to (1,).
+                return mlir_function_call(
+                    asm.Literal(ffuncs.make_tuple),
+                    self,
+                    *(asm.Literal(v) for v in value),
+                )
             case asm.Literal(value):
                 # A Scalar-wrapped literal (a sparse gap read) carries its dtype
                 # in element_type; the Scalar's own ftype is a struct, which is
