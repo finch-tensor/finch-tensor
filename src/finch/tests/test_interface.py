@@ -166,7 +166,7 @@ class TestOverrideTensor(finch.OverrideTensor):
         return self.ftype.shape_type
 
     def to_numpy(self):
-        return self.array
+        return to_numpy(self.array)
 
     def to_scipy(self):
         raise NotImplementedError(f"{type(self).__name__} does not support to_scipy.")
@@ -1781,6 +1781,26 @@ def test_linalg_partial_sparse_svd_kwargs():
     finch_assert_allclose(np.sort(to_numpy(s)), np.array([3.0, 4.0]))
     assert u.shape == (4, 2)
     assert vh.shape == (2, 4)
+
+
+def test_linalg_full_sparse_decompositions():
+    x = sps.diags([1.0, 2.0, 3.0, 4.0], format="csr")
+
+    eig_vals, eig_vecs = finch.linalg.eigh(x)
+    u, singular_vals, vh = finch.linalg.svd(x)
+
+    finch_assert_allclose(finch.linalg.eigvalsh(x), np.linalg.eigvalsh(x.toarray()))
+    finch_assert_allclose(eig_vals, np.linalg.eigvalsh(x.toarray()))
+    vectors = to_numpy(eig_vecs)
+    np.testing.assert_allclose(
+        vectors @ np.diag(to_numpy(eig_vals)) @ vectors.T, x.toarray()
+    )
+    finch_assert_allclose(
+        finch.linalg.svdvals(x), np.linalg.svd(x.toarray(), compute_uv=False)
+    )
+    np.testing.assert_allclose(
+        to_numpy(u) @ np.diag(to_numpy(singular_vals)) @ to_numpy(vh), x.toarray()
+    )
 
 
 def test_linalg_partial_sparse_kwargs_dense_fallback_returns_full_results():

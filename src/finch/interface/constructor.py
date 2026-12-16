@@ -12,7 +12,6 @@ from finch.algebra import (
     normalize_device,
 )
 from finch.autoschedule import get_default_scheduler
-from finch.finch_assembly import Buffer
 from finch.finch_logic import (
     Field,
     HardAlias,
@@ -89,12 +88,8 @@ def _dense_format(tensor):
 
 
 def to_numpy(tensor) -> np.ndarray:
-    if isinstance(tensor, BufferizedNDArray):
-        return tensor.to_numpy()
-    if isinstance(tensor, Buffer):
-        return tensor.to_numpy()
-    if isinstance(tensor, Scalar):
-        return np.asarray(tensor.val)
+    if hasattr(tensor, "to_numpy"):
+        return np.asarray(tensor.to_numpy())
 
     if is_dense_chain(tensor.lvl):
         flat = to_numpy(tensor.lvl.val)

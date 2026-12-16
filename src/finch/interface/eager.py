@@ -557,9 +557,7 @@ def eigh(x, /, *, k=None, rtol=None, atol=None):
                 tol = atol
             if tol is not None:
                 kwargs["tol"] = tol
-            eigenvalues, eigenvectors = scipy_sparse_linalg.eigsh(
-                to_scipy(lazy.asarray(x)), **kwargs
-            )
+            eigenvalues, eigenvectors = scipy_sparse_linalg.eigsh(to_scipy(x), **kwargs)
             return EighResult(lazy.asarray(eigenvalues), lazy.asarray(eigenvectors))
         except NotImplementedError:
             pass
@@ -570,7 +568,7 @@ def eigh(x, /, *, k=None, rtol=None, atol=None):
             RuntimeWarning,
             stacklevel=2,
         )
-    x = to_numpy(lazy.asarray(x))
+    x = to_numpy(x)
     eigenvalues, eigenvectors = np.linalg.eigh(x)
     return EighResult(lazy.asarray(eigenvalues), lazy.asarray(eigenvectors))
 
@@ -597,9 +595,7 @@ def eigvalsh(x, /, *, k=None, rtol=None, atol=None):
                 tol = atol
             if tol is not None:
                 kwargs["tol"] = tol
-            return lazy.asarray(
-                scipy_sparse_linalg.eigsh(to_scipy(lazy.asarray(x)), **kwargs)
-            )
+            return lazy.asarray(scipy_sparse_linalg.eigsh(to_scipy(x), **kwargs))
         except NotImplementedError:
             pass
     if rtol is not None or atol is not None:
@@ -609,7 +605,7 @@ def eigvalsh(x, /, *, k=None, rtol=None, atol=None):
             RuntimeWarning,
             stacklevel=2,
         )
-    x = to_numpy(lazy.asarray(x))
+    x = to_numpy(x)
     return lazy.asarray(np.linalg.eigvalsh(x))
 
 
@@ -715,7 +711,7 @@ def svd(x, /, *, full_matrices=True, k=None, rtol=None, atol=None):
                 tol = atol
             if tol is not None:
                 kwargs["tol"] = tol
-            u, s, vh = scipy_sparse_linalg.svds(to_scipy(lazy.asarray(x)), **kwargs)
+            u, s, vh = scipy_sparse_linalg.svds(to_scipy(x), **kwargs)
             return SVDResult(lazy.asarray(u), lazy.asarray(s), lazy.asarray(vh))
         except NotImplementedError:
             pass
@@ -726,7 +722,7 @@ def svd(x, /, *, full_matrices=True, k=None, rtol=None, atol=None):
             RuntimeWarning,
             stacklevel=2,
         )
-    x = to_numpy(lazy.asarray(x))
+    x = to_numpy(x)
     u, s, vh = np.linalg.svd(x, full_matrices=full_matrices)
     return SVDResult(lazy.asarray(u), lazy.asarray(s), lazy.asarray(vh))
 
@@ -753,9 +749,7 @@ def svdvals(x, /, *, k=None, rtol=None, atol=None):
                 tol = atol
             if tol is not None:
                 kwargs["tol"] = tol
-            return lazy.asarray(
-                scipy_sparse_linalg.svds(to_scipy(lazy.asarray(x)), **kwargs)
-            )
+            return lazy.asarray(scipy_sparse_linalg.svds(to_scipy(x), **kwargs))
         except NotImplementedError:
             pass
     if rtol is not None or atol is not None:
@@ -765,7 +759,7 @@ def svdvals(x, /, *, k=None, rtol=None, atol=None):
             RuntimeWarning,
             stacklevel=2,
         )
-    x = to_numpy(lazy.asarray(x))
+    x = to_numpy(x)
     svdvals_func = getattr(np.linalg, "svdvals", None)
     if svdvals_func is None:
         return lazy.asarray(np.linalg.svd(x, compute_uv=False))
