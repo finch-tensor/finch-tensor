@@ -248,7 +248,7 @@ index-url = "https://pypi.org/simple"
 find-links = [{ url = "https://llvm.github.io/eudsl" }]
 
 [tool.pixi.feature.mlir.pypi-dependencies]
-mlir-python-bindings = ""
+mlir-python-bindings = "*"
 
 [tool.pixi.feature.pre-commit.dependencies]
 prek = "*"
