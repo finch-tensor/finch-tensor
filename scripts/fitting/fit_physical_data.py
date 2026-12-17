@@ -112,27 +112,34 @@ def learning_curve(basis, features, runtimes, examples, rng, n_points=12):
 def plot_learning_curve(sizes, scores, medians, n_test, n_features, path) -> None:
     # Only the fitting environment has matplotlib, and only plots need it.
     import matplotlib.pyplot as plt
+    from matplotlib.ticker import ScalarFormatter
 
-    fig, ax = plt.subplots()
+    fig, ax = plt.subplots(figsize=(8, 4))
     # A model fitted to a few programs can score far below zero, so scores
     # below -1 are drawn at -1 and marked.
     sizes, scores = np.asarray(sizes), np.asarray(scores)
     clipped = np.maximum(scores, -1)
-    ax.plot(sizes, clipped, marker="o", label="relative R^2")
+    ax.plot(sizes, clipped, marker="o", color="#0072B2", label="relative $R^2$")
     low = scores < -1
     if low.any():
-        ax.plot(sizes[low], clipped[low], "v", color="C3", label="relative R^2 < -1")
+        ax.plot(sizes[low], clipped[low], "v", color="#CC79A7", label="relative $R^2 < -1$")
     ax.axvline(n_features, color="gray", linestyle="--", label="# features")
+    ax.grid(alpha=0.3)
     ax.set_xscale("log")
     ax.set_ylim(-1.05, 1.05)
     ax.set_xlabel("# examples trained on")
-    ax.set_ylabel(f"relative R^2 on {n_test} held-out examples")
+    ax.set_ylabel(f"relative $R^2$ on {n_test} held-out examples")
     regret_ax = ax.twinx()
-    regret_ax.plot(sizes, medians, marker="s", color="C2", label="median regret")
-    regret_ax.set_yscale("log")
+    regret_ax.plot(sizes, medians, marker="s", color="#D55E00", label="median regret")
     regret_ax.set_ylabel("median regret of the held-out examples")
-    regret_ax.legend(loc="lower right")
-    ax.legend(loc="lower left")
+    first = ax.get_legend_handles_labels()
+    second = regret_ax.get_legend_handles_labels()
+    ax.legend(first[0] + second[0], first[1] + second[1], loc="lower center",
+              bbox_to_anchor=(0.5, 1.0), ncol=4, frameon=False, fontsize="small")
+    plain = ScalarFormatter()
+    plain.set_scientific(False)
+    regret_ax.yaxis.set_major_formatter(plain)
+    regret_ax.yaxis.set_minor_formatter(plain)
     fig.savefig(path, dpi=150, bbox_inches="tight")
     plt.close(fig)
 
