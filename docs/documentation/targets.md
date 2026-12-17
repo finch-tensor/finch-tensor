@@ -25,7 +25,7 @@ To temporarily set a compilation target, execution:
 ```py
 import finch
 
-with finch.autoschedule.with_default_scheduler(finch.autoschedule.INTERPRET_ASSEMLY):
+with finch.autoschedule.with_default_scheduler(finch.autoschedule.INTERPRET_ASSEMBLY):
     # code here will use interpret assembly by default
     pass
 ```
