@@ -2,10 +2,10 @@ from functools import wraps
 
 import pytest
 
-from finch import ffuncs
-from finch.algebra import FinchOperator, SingletonOperatorFType
 import numpy as np
 
+from finch import ffuncs
+from finch.algebra import FinchOperator, SingletonOperatorFType
 from finch.autoschedule.cost_models import LoopBasis
 from finch.autoschedule.cost_models.loop_cost_models import transposed
 from finch.autoschedule.stages import LoopOrderedForm
@@ -51,6 +51,8 @@ class _Bump(FinchOperator):
 
 
 bump = _Bump()
+
+
 class TransposeBasis(LoopBasis, LoopOrderedForm):
     """
     The dense and sparse entries of the tables each prefix transposes, a basis
