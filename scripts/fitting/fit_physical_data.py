@@ -122,7 +122,9 @@ def plot_learning_curve(sizes, scores, medians, n_test, n_features, path) -> Non
     ax.plot(sizes, clipped, marker="o", color="#0072B2", label="relative $R^2$")
     low = scores < -1
     if low.any():
-        ax.plot(sizes[low], clipped[low], "v", color="#CC79A7", label="relative $R^2 < -1$")
+        ax.plot(
+            sizes[low], clipped[low], "v", color="#CC79A7", label="relative $R^2 < -1$"
+        )
     ax.axvline(n_features, color="gray", linestyle="--", label="# features")
     ax.grid(alpha=0.3)
     ax.set_xscale("log")
@@ -134,8 +136,15 @@ def plot_learning_curve(sizes, scores, medians, n_test, n_features, path) -> Non
     regret_ax.set_ylabel("median regret of the held-out examples")
     first = ax.get_legend_handles_labels()
     second = regret_ax.get_legend_handles_labels()
-    ax.legend(first[0] + second[0], first[1] + second[1], loc="lower center",
-              bbox_to_anchor=(0.5, 1.0), ncol=4, frameon=False, fontsize="small")
+    ax.legend(
+        first[0] + second[0],
+        first[1] + second[1],
+        loc="lower center",
+        bbox_to_anchor=(0.5, 1.0),
+        ncol=4,
+        frameon=False,
+        fontsize="small",
+    )
     plain = ScalarFormatter()
     plain.set_scientific(False)
     regret_ax.yaxis.set_major_formatter(plain)
