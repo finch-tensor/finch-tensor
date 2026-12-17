@@ -1359,6 +1359,13 @@ class MLIRContext(Context):
                 message = json.dumps(f"Finch assertion failed: {exp}")
                 self.exec(f"{feed}cf.assert {condition}, {message}")
                 return None
+            case asm.Literal(tuple() as value):
+                # Such as the strides of a 1-D output, which are set to (1,).
+                return mlir_function_call(
+                    asm.Literal(ffuncs.make_tuple),
+                    self,
+                    *(asm.Literal(v) for v in value),
+                )
             case asm.Literal(value):
                 # A Scalar-wrapped literal (a sparse gap read) carries its dtype
                 # in element_type; the Scalar's own ftype is a struct, which is
