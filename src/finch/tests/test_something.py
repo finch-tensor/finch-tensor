@@ -9,6 +9,7 @@ from finch.autoschedule import NotationGenerator
 from finch.autoschedule.stages import CompilerForm
 from finch.autoschedule.tensor_stats import DenseStatsFactory
 from finch.compile import CompilerMode, NotationCompiler
+from finch.interface.constructor import to_numpy
 
 
 @pytest.mark.parametrize(
@@ -58,5 +59,5 @@ def test_fused_workspace_reuse_with_copies(widths):
     CompilerForm.validate_inputs(plan, ftypes, {}, DenseStatsFactory())
     program = NotationGenerator(mode=CompilerMode(safe=True))(plan, ftypes, {}, None)
     result_c, result_d = NotationCompiler()(program).main(*bindings.values())
-    np.testing.assert_array_equal(result_c.to_numpy(), data_a)
-    np.testing.assert_array_equal(result_d.to_numpy(), data_b)
+    np.testing.assert_array_equal(to_numpy(result_c), data_a)
+    np.testing.assert_array_equal(to_numpy(result_d), data_b)

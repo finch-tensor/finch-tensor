@@ -12,6 +12,7 @@ from finch.autoschedule.formatter.formatter import DefaultLogicFormatter
 from finch.autoschedule.util import fuse_loop_order
 from finch.codegen import NumbaCompiler
 from finch.compile import NotationCompiler
+from finch.interface.constructor import to_numpy
 from finch.tensor import BufferizedNDArray
 
 
@@ -78,7 +79,7 @@ def test_query_fills_flow_through_cached_kernel(executor, monkeypatch, ndim):
         ):
             assert is_dynamic(result.fill)
             assert result.fill_value == expected_fill
-            np.testing.assert_array_equal(result.to_numpy(), expected)
+            np.testing.assert_array_equal(to_numpy(result), expected)
     assert len(executor.cached_kernels) == 1
 
 
@@ -103,5 +104,5 @@ def test_query_copies_dynamic_fills(executor, dtype, fills):
         (result,) = executor(plan, {a: tensor})
         assert is_dynamic(result.fill)
         assert result.fill_value == tensor.fill_value
-        np.testing.assert_array_equal(result.to_numpy(), values)
+        np.testing.assert_array_equal(to_numpy(result), values)
     assert len(executor.cached_kernels) == 1

@@ -8,6 +8,7 @@ from numpy.random import default_rng
 from numpy.testing import assert_allclose, assert_equal
 
 from finch import (
+    Tensor,
     dense,
     element,
     fiber_tensor,
@@ -26,6 +27,7 @@ from finch.autoschedule import (
 )
 from finch.codegen import NumpyBufferFType
 from finch.finch_logic import Field
+from finch.interface.constructor import to_numpy
 from finch.tensor import BufferizedNDArrayFType
 
 
@@ -161,16 +163,24 @@ def reset_name_counts(prgm: str) -> str:
 
 
 def finch_assert_equal(result, expected, **kwargs):
-    if hasattr(result, "to_numpy"):
+    if isinstance(result, Tensor):
+        result = to_numpy(result)
+    elif hasattr(result, "to_numpy"):
         result = result.to_numpy()
-    if hasattr(expected, "to_numpy"):
+    if isinstance(expected, Tensor):
+        expected = to_numpy(expected)
+    elif hasattr(expected, "to_numpy"):
         expected = expected.to_numpy()
     assert_equal(result, expected, **kwargs)
 
 
 def finch_assert_allclose(result, expected, **kwargs):
-    if hasattr(result, "to_numpy"):
+    if isinstance(result, Tensor):
+        result = to_numpy(result)
+    elif hasattr(result, "to_numpy"):
         result = result.to_numpy()
-    if hasattr(expected, "to_numpy"):
+    if isinstance(expected, Tensor):
+        expected = to_numpy(expected)
+    elif hasattr(expected, "to_numpy"):
         expected = expected.to_numpy()
     assert_allclose(result, expected, **kwargs)

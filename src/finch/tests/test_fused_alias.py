@@ -18,6 +18,7 @@ from finch.codegen import MLIRCompiler, NumbaCompiler, NumbaGenerator
 from finch.compile import NotationCompiler
 from finch.finch_logic.interpreter import MockFusedTensor
 from finch.finch_notation.nodes import NotationTree
+from finch.interface.constructor import to_numpy, to_scipy
 from finch.symbolic import Reflector
 from finch.symbolic.gensym import SymbolGenerator
 from finch.tensor import BufferizedNDArray
@@ -104,7 +105,7 @@ def test_fused_alias_interpreter(shape, n):
         plan = lgc.Fuse(idx, plan)
     bindings = {a: ft.asarray(data)}
     result, mock = lgc.LogicInterpreter()(plan, bindings)
-    np.testing.assert_array_equal(result.to_numpy(), data * 6)
+    np.testing.assert_array_equal(to_numpy(result), data * 6)
     assert mock is bindings[scratch]
     assert isinstance(mock, MockFusedTensor)
     assert mock.shape == shape
@@ -112,7 +113,7 @@ def test_fused_alias_interpreter(shape, n):
     expected_slots = np.prod(shape[:n], dtype=int) if data.size else 0
     assert len(mock.store_tns) == expected_slots
     for outer, tns in mock.store_tns.items():
-        np.testing.assert_array_equal(tns.to_numpy(), data[outer] * 2)
+        np.testing.assert_array_equal(to_numpy(tns), data[outer] * 2)
 
 
 def _redefine(old_view, new_view, read_view):
@@ -306,8 +307,8 @@ def test_fused_alias_compilation(compiler, n):
     result, intermediate = compiler()(program).main(
         *with_workspaces(program, *bindings.values())
     )
-    np.testing.assert_array_equal(result.to_numpy(), (data_a @ data_b).T)
-    np.testing.assert_array_equal(intermediate.to_numpy(), data_a @ data_b)
+    np.testing.assert_array_equal(to_numpy(result), (data_a @ data_b).T)
+    np.testing.assert_array_equal(to_numpy(intermediate), data_a @ data_b)
 
 
 @pytest.mark.parametrize(
@@ -413,8 +414,8 @@ def test_compiling_a_redefined_view(compiler, n):
     result, result2 = compiler()(program).main(
         *with_workspaces(program, *bindings.values())
     )
-    np.testing.assert_array_equal(result.to_numpy(), data.T)
-    np.testing.assert_array_equal(result2.to_numpy(), 2 * data.T)
+    np.testing.assert_array_equal(to_numpy(result), data.T)
+    np.testing.assert_array_equal(to_numpy(result2), 2 * data.T)
 
 
 def gustavson_plan(a, b, w, c):
@@ -503,7 +504,7 @@ def test_fuse_compilation_uses_a_workspace(compiler):
     # The workspace is reset for each row, and the output only once.
     assert declare_depths(program) == {"w": [1], "c": [0]}
     (result,) = compiler()(program).main(*with_workspaces(program, *bindings.values()))
-    np.testing.assert_array_equal(result.to_numpy(), data_a @ data_b)
+    np.testing.assert_array_equal(to_numpy(result), data_a @ data_b)
     assert bindings[w].shape == (2,)
 
 
@@ -530,7 +531,7 @@ def test_gustavson_matmul_regression(file_regression, monkeypatch):
     assert declare_depths(program) == {"w": [1], "c": [0]}
     asm_program = NotationCompiler(Reflector())(program)  # ty: ignore[invalid-argument-type]
     (result,) = NumbaCompiler()(asm_program).main(*bindings.values())
-    np.testing.assert_array_equal(result.to_scipy().toarray(), data_a @ data_b)
+    np.testing.assert_array_equal(to_scipy(result).toarray(), data_a @ data_b)
     file_regression.check(str(NumbaGenerator()(asm_program)), extension=".py")
 
 
@@ -554,7 +555,7 @@ def test_fuse_compilation_with_full_storage(compiler):
     for var in (w, c):
         bindings[var] = capture.last_bindings[var].construct((0, 0))
     (result,) = compiler()(program).main(*with_workspaces(program, *bindings.values()))
-    np.testing.assert_array_equal(result.to_numpy(), data_a @ data_b)
+    np.testing.assert_array_equal(to_numpy(result), data_a @ data_b)
 
 
 @pytest.mark.parametrize(
@@ -617,8 +618,8 @@ def test_nested_fuse_with_scalar_workspaces(compiler):
     result_c, result_d = compiler()(program).main(
         *with_workspaces(program, *bindings.values())
     )
-    np.testing.assert_array_equal(result_c.to_numpy(), 2 * data)
-    np.testing.assert_array_equal(result_d.to_numpy(), 3 * data)
+    np.testing.assert_array_equal(to_numpy(result_c), 2 * data)
+    np.testing.assert_array_equal(to_numpy(result_d), 3 * data)
 
 
 def test_workspace_needs_its_fuse():
@@ -738,8 +739,8 @@ def test_transposed_read_shares_its_fuse():
     program = NotationGenerator()(plan, ftypes, {}, None)
     kernel = ntn.NotationInterpreter()(program).main
     result_x, result_y = kernel(*with_workspaces(program, *bindings.values()))
-    np.testing.assert_array_equal(result_x.to_numpy(), data_a.T)
-    np.testing.assert_array_equal(result_y.to_numpy(), data_b)
+    np.testing.assert_array_equal(to_numpy(result_x), data_a.T)
+    np.testing.assert_array_equal(to_numpy(result_y), data_b)
 
 
 def test_compiler_form_checks_fuse_bodies():
@@ -822,7 +823,7 @@ def test_fuse_nodes_give_the_loop_order(compiler):
     # The workspace is reset in each row, before the loop which reduces j.
     assert declare_depths(program) == {"w": [1], "c": [0]}
     (result,) = compiler()(program).main(*with_workspaces(program, *bindings.values()))
-    np.testing.assert_array_equal(result.to_numpy(), data_a @ data_b)
+    np.testing.assert_array_equal(to_numpy(result), data_a @ data_b)
 
 
 @pytest.mark.parametrize(
@@ -866,7 +867,7 @@ def test_fused_overwrite_resets_once(compiler, columns):
     program = NotationGenerator()(plan, ftypes, {}, None)
     (result,) = compiler()(program).main(*with_workspaces(program, *bindings.values()))
     expected = data[:, -1] if columns else np.full(2, 7.0)
-    np.testing.assert_array_equal(result.to_numpy(), expected)
+    np.testing.assert_array_equal(to_numpy(result), expected)
 
 
 def test_queries_without_loop_orders_fuse_every_field():

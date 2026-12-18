@@ -8,6 +8,7 @@ from finch.algebra import DynamicFill, ffuncs, ftype
 from finch.codegen import CCompiler, MLIRCompiler, NumbaCompiler
 from finch.compile import CompilerMode, NotationCompiler, make_extent
 from finch.compile.lower import AssemblyGenerator
+from finch.interface.constructor import to_numpy
 from finch.tensor import BufferizedNDArray, dense, element, fiber_tensor, sparse_list
 
 from .test_sparse_update import dense_values
@@ -127,7 +128,7 @@ def test_declare_resizes_and_reuses_kernel(loader, layout):
         for value in (tensor, result):
             assert value.shape == shape
             assert value.ftype == fmt
-            actual = value.to_numpy() if layout == "array" else dense_values(value.lvl)
+            actual = to_numpy(value) if layout == "array" else dense_values(value.lvl)
             np.testing.assert_array_equal(actual, resized_values(shape))
 
 
@@ -140,7 +141,7 @@ def test_ndarray_declare_in_notation_interpreter(shape):
     for dims in (shape, (2,) * len(shape)):
         result = kernel(tensor, *(np.intp(dim) for dim in dims))
         assert tensor.shape == result.shape == dims
-        np.testing.assert_array_equal(result.to_numpy(), resized_values(dims))
+        np.testing.assert_array_equal(to_numpy(result), resized_values(dims))
 
 
 @pytest.mark.parametrize("array", [False, True])
@@ -156,7 +157,7 @@ def test_declare_evaluates_shape_before_resizing(loader, array):
     for shape in ((4, 3), (4, 5), (6, 5)):
         result = kernel(tensor, np.intp(0), np.intp(0))
         assert tensor.shape == result.shape == shape
-        np.testing.assert_array_equal(result.to_numpy(), resized_values(shape))
+        np.testing.assert_array_equal(to_numpy(result), resized_values(shape))
 
 
 @pytest.mark.parametrize("array", [False, True])
@@ -178,7 +179,7 @@ def test_declare_evaluates_init_before_resizing(loader, array):
         assert result.fill_value == old_dim
         expected = np.full(shape, old_dim, dtype=np.int64)
         expected[:, 0] = 1 + np.arange(shape[0])
-        np.testing.assert_array_equal(result.to_numpy(), expected)
+        np.testing.assert_array_equal(to_numpy(result), expected)
 
 
 @pytest.mark.parametrize("array", [False, True])
@@ -192,7 +193,7 @@ def test_scalar_declare(loader, array):
     asm.AssemblyTypeChecker()(AssemblyGenerator()(program))
     result = NotationCompiler(loader)(program).resize(tensor)
     assert result.shape == ()
-    np.testing.assert_array_equal(result.to_numpy(), np.int64(1))
+    np.testing.assert_array_equal(to_numpy(result), np.int64(1))
 
 
 def test_dense_stride_is_updated_inside_kernel(loader):

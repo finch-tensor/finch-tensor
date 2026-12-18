@@ -17,6 +17,7 @@ from finch import (
     fiber_tensor,
     ftype,
 )
+from finch.interface.constructor import to_numpy
 from finch.symbolic.gensym import _sg
 
 from .conftest import reset_name_counts
@@ -57,19 +58,19 @@ def test_selected_ops(dtype):
 
     plan = ft.sum(la, axis=0)
     res = ft.compute(plan)
-    np.testing.assert_array_equal(res.to_numpy(), np.sum(a_np, axis=0))
+    np.testing.assert_array_equal(to_numpy(res), np.sum(a_np, axis=0))
 
     plan = ft.sum(la, axis=1)
     res = ft.compute(plan)
-    np.testing.assert_array_equal(res.to_numpy(), np.sum(a_np, axis=1))
+    np.testing.assert_array_equal(to_numpy(res), np.sum(a_np, axis=1))
 
     plan = ft.multiply(la, lb)
     res = ft.compute(plan)
-    np.testing.assert_array_equal(res.to_numpy(), a_np * b_np)
+    np.testing.assert_array_equal(to_numpy(res), a_np * b_np)
 
     plan = ft.add(la, lb)
     res = ft.compute(plan)
-    np.testing.assert_array_equal(res.to_numpy(), a_np + b_np)
+    np.testing.assert_array_equal(to_numpy(res), a_np + b_np)
 
 
 def test_asm_sparse_elemwise(file_regression, caplog, numba_compiler):
@@ -133,7 +134,7 @@ def test_asm_sparse_elemwise(file_regression, caplog, numba_compiler):
         out = ft.compute(result)
 
     np.testing.assert_array_equal(
-        out.to_numpy(), np.array([[1, 0, 0], [1, 4, 0], [0, 0, 1]], dtype=dtype)
+        to_numpy(out), np.array([[1, 0, 0], [1, 4, 0], [0, 0, 1]], dtype=dtype)
     )
 
     log.propagate = True
