@@ -5,7 +5,7 @@ from abc import abstractmethod
 from collections import OrderedDict, defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from itertools import pairwise, product
+from itertools import product
 from typing import TypeVar
 
 import numpy as np
@@ -159,6 +159,21 @@ def expected_densities(
     return densities
 
 
+def reassembles_safely(kinds: Sequence[LevelOption]) -> bool:
+    """
+    Whether no level of kinds, outermost first, which reassembles holds one
+    which doesn't. A level whose reassembly is None, such as dense, reassembles
+    when its child does, and the element below the last level reassembles.
+    """
+    child = True
+    for kind in reversed(kinds):
+        parent = child if kind.reassembly is None else kind.reassembly
+        if parent and not child:
+            return False
+        child = parent
+    return True
+
+
 def optimize_formats(
     prgm: lgc.LogicStatement,
     bindings: Mapping[lgc.Alias, TensorFType],
@@ -238,10 +253,7 @@ def optimize_formats(
         (alias, kinds)
         for alias, levels in allowed.items()
         for kinds in product(*levels)
-        if any(
-            parent.reassembly and not child.reassembly
-            for parent, child in pairwise(kinds)
-        )
+        if not reassembles_safely(kinds)
     }
     # A refused start gives way to the first product which isn't refused.
     for alias, levels in allowed.items():

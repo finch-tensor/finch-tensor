@@ -84,7 +84,8 @@ class LevelOption(ABC):
     its largest slice. A level which filters has a fiber only where it has an
     entry, so a lookup which finds none runs nothing within it. A level which
     reassembles is declared and frozen again at the cost of what was written
-    since; one which doesn't, at the cost of every position entering it.
+    since; one which doesn't, at the cost of every position entering it. A
+    level whose reassembly is None reassembles when its child does.
     """
 
     kind: ClassVar[str]
@@ -92,7 +93,7 @@ class LevelOption(ABC):
     protocols: ClassVar[tuple[Protocol, ...]]
     default_protocol: ClassVar[Protocol]
     filters: ClassVar[bool]
-    reassembly: ClassVar[bool]
+    reassembly: ClassVar[bool | None]
 
     @abstractmethod
     def next_num_pos(
@@ -123,8 +124,8 @@ class DenseLevelOption(LevelOption):
     protocols = (Follow(), Extrude(), Laminate())
     default_protocol = Follow()
     filters = False
-    # Declaring a dense level declares its child at every slot.
-    reassembly = False
+    # A dense level declares and assembles only its child.
+    reassembly = None
 
     def next_num_pos(self, stats, stats_factory, depth, num_pos, over):
         return num_pos * stats.get_dim_size(stats.index_order[depth])
