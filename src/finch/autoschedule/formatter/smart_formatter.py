@@ -5,7 +5,7 @@ from abc import abstractmethod
 from collections import OrderedDict, defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from itertools import product
+from itertools import pairwise, product
 from typing import TypeVar
 
 import numpy as np
@@ -181,7 +181,9 @@ def optimize_formats(
     refused where expected_sizes expects the alias to take
     MAX_MEMORY_UTILIZATION bytes or more with it, and a dense level is refused
     to an alias of one level which expected_densities expects to be less dense
-    than MIN_DENSE_DENSITY.
+    than MIN_DENSE_DENSITY. A product with a level which doesn't reassemble
+    under one which does is refused: the parent would clear and freeze only
+    what it wrote, but the child at every position entering it.
     """
     allowed = {
         alias: [
@@ -231,6 +233,15 @@ def optimize_formats(
         if densities.get(alias, 1.0) < MIN_DENSE_DENSITY
         for kinds in product(*allowed[alias])
         if kinds[0].kind == "dense"
+    }
+    refused |= {
+        (alias, kinds)
+        for alias, levels in allowed.items()
+        for kinds in product(*levels)
+        if any(
+            parent.reassembly and not child.reassembly
+            for parent, child in pairwise(kinds)
+        )
     }
     # A refused start gives way to the first product which isn't refused.
     for alias, levels in allowed.items():

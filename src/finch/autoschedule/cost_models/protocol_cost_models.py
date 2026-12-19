@@ -82,7 +82,9 @@ class LevelOption(ABC):
     zero-based depth of the level, and the num_pos positions entering it. A
     tensor which stores one slice that fixes the fields of over is described by
     its largest slice. A level which filters has a fiber only where it has an
-    entry, so a lookup which finds none runs nothing within it.
+    entry, so a lookup which finds none runs nothing within it. A level which
+    reassembles is declared and frozen again at the cost of what was written
+    since; one which doesn't, at the cost of every position entering it.
     """
 
     kind: ClassVar[str]
@@ -90,6 +92,7 @@ class LevelOption(ABC):
     protocols: ClassVar[tuple[Protocol, ...]]
     default_protocol: ClassVar[Protocol]
     filters: ClassVar[bool]
+    reassembly: ClassVar[bool]
 
     @abstractmethod
     def next_num_pos(
@@ -120,6 +123,8 @@ class DenseLevelOption(LevelOption):
     protocols = (Follow(), Extrude(), Laminate())
     default_protocol = Follow()
     filters = False
+    # Declaring a dense level declares its child at every slot.
+    reassembly = False
 
     def next_num_pos(self, stats, stats_factory, depth, num_pos, over):
         return num_pos * stats.get_dim_size(stats.index_order[depth])
@@ -140,6 +145,8 @@ class SparseHashLevelOption(LevelOption):
     protocols = (DefaultProtocol(), Walk(), Follow(), Extrude(), Laminate())
     default_protocol = Walk()
     filters = True
+    # Freezing a hash rebuilds its pointers at every position entering it.
+    reassembly = False
 
     def next_num_pos(self, stats, stats_factory, depth, num_pos, over):
         return nnz_after(stats, stats_factory, depth, over)
@@ -160,6 +167,8 @@ class SparseListLevelOption(LevelOption):
     protocols = (DefaultProtocol(), Walk(), Gallop(), Follow(), Extrude())
     default_protocol = Walk()
     filters = True
+    # A list zeroes and sums its pointers at every position entering it.
+    reassembly = False
 
     def next_num_pos(self, stats, stats_factory, depth, num_pos, over):
         return nnz_after(stats, stats_factory, depth, over)
@@ -190,6 +199,8 @@ class SparseByteMapLevelOption(LevelOption):
     )
     default_protocol = Walk()
     filters = True
+    # A bytemap clears and sorts only the slots it wrote.
+    reassembly = True
 
     def next_num_pos(self, stats, stats_factory, depth, num_pos, over):
         return num_pos * stats.get_dim_size(stats.index_order[depth])
@@ -215,6 +226,8 @@ class ElementLevelOption(LevelOption):
     default_protocol = Follow()
     # An element has no field, and a value at every position.
     filters = False
+    # A parent resets only the values it wrote.
+    reassembly = True
 
     def next_num_pos(self, stats, stats_factory, depth, num_pos, over):
         # The element level has no child, so its positions pass through.
