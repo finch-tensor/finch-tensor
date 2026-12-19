@@ -1,7 +1,7 @@
 import threading
 from contextlib import contextmanager
 
-from finch.autoschedule.tensor_stats.bound_stats import DCStatsFactory
+from finch.autoschedule.tensor_stats.bound_stats import DCStatsFactory, LPStatsFactory
 from finch.autoschedule.tensor_stats.fd_stats import FDStatsFactory
 from finch.autoschedule.tensor_stats.memo_stats import MemoStatsFactory
 from finch.codegen import CCompiler, MLIRCompiler, NumbaCompiler
@@ -267,6 +267,34 @@ COMPILE_JULIA_GALLEY = LogicNormalizer(
             )
         ),
         stats_factory=MemoStatsFactory(DCStatsFactory()),
+        cache=True,
+    )
+)
+
+# Crow's Nest: COMPILE_JULIA_GALLEY with LpBound statistics, the
+# galley-bfs/bfs/cost/lp/ws config of FinchLiteBenchmarks' subgraph matching.
+CROWS_NEST = LogicNormalizer(
+    LogicExecutor(
+        GalleyLogicFactorizer(
+            LogicSimplify(
+                BFSLoopOrderer(
+                    LogicWorkspacer(
+                        LogicFuseMerger(
+                            CostFormatter(
+                                LogicFillDropper(
+                                    CostProtocolizer(
+                                        CompilerFormLowerer(
+                                            LogicCompiler(FinchJLCompiler())
+                                        )
+                                    )
+                                )
+                            )
+                        ),
+                    )
+                )
+            )
+        ),
+        stats_factory=MemoStatsFactory(LPStatsFactory()),
         cache=True,
     )
 )
