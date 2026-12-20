@@ -1,9 +1,11 @@
 import threading
 from contextlib import contextmanager
 
-from finch.autoschedule.tensor_stats.bound_stats import DCStatsFactory
+from finch.autoschedule.tensor_stats.bound_stats import DCStatsFactory, LPStatsFactory
 from finch.autoschedule.tensor_stats.fd_stats import FDStatsFactory
+from finch.autoschedule.tensor_stats.hybrid_stats import HybridStatsFactory
 from finch.autoschedule.tensor_stats.memo_stats import MemoStatsFactory
+from finch.autoschedule.tensor_stats.uniform_stats import UniformStatsFactory
 from finch.codegen import CCompiler, MLIRCompiler, NumbaCompiler
 from finch.compile import CompilerMode, NotationCompiler
 from finch.compile_jl.compiler import FinchJLCompiler
@@ -267,6 +269,38 @@ COMPILE_JULIA_GALLEY = LogicNormalizer(
             )
         ),
         stats_factory=MemoStatsFactory(DCStatsFactory()),
+        cache=True,
+    )
+)
+
+# Crow's Nest: COMPILE_JULIA_GALLEY with LpBound statistics, the
+# galley-bfs/bfs/cost/lp+uniform/ws config of FinchLiteBenchmarks' subgraph
+# matching. A 5% weight on uniform estimates breaks the ties of LpBound's
+# worst-case bounds, which can't tell apart plans of very different real cost.
+CROWS_NEST = LogicNormalizer(
+    LogicExecutor(
+        GalleyLogicFactorizer(
+            LogicSimplify(
+                BFSLoopOrderer(
+                    LogicWorkspacer(
+                        LogicFuseMerger(
+                            CostFormatter(
+                                LogicFillDropper(
+                                    CostProtocolizer(
+                                        CompilerFormLowerer(
+                                            LogicCompiler(FinchJLCompiler())
+                                        )
+                                    )
+                                )
+                            )
+                        ),
+                    )
+                )
+            )
+        ),
+        stats_factory=HybridStatsFactory(
+            [(MemoStatsFactory(LPStatsFactory()), 0.95), (UniformStatsFactory(), 0.05)]
+        ),
         cache=True,
     )
 )

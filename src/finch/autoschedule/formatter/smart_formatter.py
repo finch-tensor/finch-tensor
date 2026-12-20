@@ -159,6 +159,21 @@ def expected_densities(
     return densities
 
 
+def reassembles_safely(kinds: Sequence[LevelOption]) -> bool:
+    """
+    Whether no level of kinds, outermost first, which reassembles holds one
+    which doesn't. A level whose reassembly is None, such as dense, reassembles
+    when its child does, and the element below the last level reassembles.
+    """
+    child = True
+    for kind in reversed(kinds):
+        parent = child if kind.reassembly is None else kind.reassembly
+        if parent and not child:
+            return False
+        child = parent
+    return True
+
+
 def optimize_formats(
     prgm: lgc.LogicStatement,
     bindings: Mapping[lgc.Alias, TensorFType],
@@ -181,7 +196,9 @@ def optimize_formats(
     refused where expected_sizes expects the alias to take
     MAX_MEMORY_UTILIZATION bytes or more with it, and a dense level is refused
     to an alias of one level which expected_densities expects to be less dense
-    than MIN_DENSE_DENSITY.
+    than MIN_DENSE_DENSITY. A product with a level which doesn't reassemble
+    under one which does is refused: the parent would clear and freeze only
+    what it wrote, but the child at every position entering it.
     """
     allowed = {
         alias: [
@@ -231,6 +248,12 @@ def optimize_formats(
         if densities.get(alias, 1.0) < MIN_DENSE_DENSITY
         for kinds in product(*allowed[alias])
         if kinds[0].kind == "dense"
+    }
+    refused |= {
+        (alias, kinds)
+        for alias, levels in allowed.items()
+        for kinds in product(*levels)
+        if not reassembles_safely(kinds)
     }
     # A refused start gives way to the first product which isn't refused.
     for alias, levels in allowed.items():

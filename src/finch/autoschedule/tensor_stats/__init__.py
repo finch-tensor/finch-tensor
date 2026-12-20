@@ -12,6 +12,7 @@ from .bound_stats import (
 from .dense_stats import DenseStats, DenseStatsFactory
 from .dummy_stats import DummyStats, DummyStatsFactory
 from .fd_stats import FDStats, FDStatsFactory
+from .hybrid_stats import HybridStats, HybridStatsFactory
 from .sampling_stats import SamplingStats, SamplingStatsFactory
 from .stats_interpreter import StatsInterpreter
 from .tensor_stats import BaseTensorStats, BaseTensorStatsFactory, TensorStats
@@ -36,6 +37,8 @@ __all__ = [
     "DummyStatsFactory",
     "FDStats",
     "FDStatsFactory",
+    "HybridStats",
+    "HybridStatsFactory",
     "LPStats",
     "LPStatsFactory",
     "SamplingStats",
