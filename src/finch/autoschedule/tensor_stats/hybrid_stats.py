@@ -50,12 +50,18 @@ class HybridStatsFactory(
 
     def copy(self, stat: HybridStats) -> HybridStats:
         return self._wrap(
-            [factory.copy(part) for factory, part in zip(self.factories, stat.parts)]
+            [
+                factory.copy(part)
+                for factory, part in zip(self.factories, stat.parts, strict=True)
+            ]
         )
 
     def support(self, stat: HybridStats) -> HybridStats:
         return self._wrap(
-            [factory.support(part) for factory, part in zip(self.factories, stat.parts)]
+            [
+                factory.support(part)
+                for factory, part in zip(self.factories, stat.parts, strict=True)
+            ]
         )
 
     def mapjoin(self, op: FinchOperator, *args: HybridStats) -> HybridStats:
@@ -76,7 +82,7 @@ class HybridStatsFactory(
         return self._wrap(
             [
                 factory.aggregate(op, init, reduce_indices, part)
-                for factory, part in zip(self.factories, stats.parts)
+                for factory, part in zip(self.factories, stats.parts, strict=True)
             ]
         )
 
@@ -86,7 +92,7 @@ class HybridStatsFactory(
         return self._wrap(
             [
                 factory.relabel(part, relabel_indices)
-                for factory, part in zip(self.factories, stats.parts)
+                for factory, part in zip(self.factories, stats.parts, strict=True)
             ]
         )
 
@@ -96,7 +102,7 @@ class HybridStatsFactory(
         return self._wrap(
             [
                 factory.reorder(part, reorder_indices)
-                for factory, part in zip(self.factories, stats.parts)
+                for factory, part in zip(self.factories, stats.parts, strict=True)
             ]
         )
 
@@ -134,11 +140,18 @@ class HybridStats(NumericStats):
         over = tuple(over)
         estimates = [part.estimate_non_fill_values(over) for part in self.parts]
         if self.mode == "arithmetic":
-            return float(sum(w * e for w, e in zip(self.weights, estimates)))
+            return float(
+                sum(w * e for w, e in zip(self.weights, estimates, strict=True))
+            )
         if any(e == 0 for e in estimates):
             return 0.0
         return float(
-            math.exp(sum(w * math.log(e) for w, e in zip(self.weights, estimates)))
+            math.exp(
+                sum(
+                    w * math.log(e)
+                    for w, e in zip(self.weights, estimates, strict=True)
+                )
+            )
         )
 
     def get_embedding(self) -> np.ndarray:

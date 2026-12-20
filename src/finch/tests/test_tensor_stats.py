@@ -2856,7 +2856,7 @@ def test_uniform_stays_finite_past_int64_volumes():
     p = 6e6 / 1e12
     edges = [
         UniformStats(BaseTensorStats((a, b), {a: 1e6, b: 1e6}, fill), nnz=6e6)
-        for a, b in zip(fields, fields[1:])
+        for a, b in zip(fields, fields[1:], strict=False)
     ]
     path = factory.mapjoin(ffuncs.mul, *edges)
     assert path.estimate_non_fill_values() == pytest.approx(p**7 * 1e48)
