@@ -34,6 +34,7 @@ from finch.autoschedule.tensor_stats import (
     LPStatsFactory,
     SamplingStatsFactory,
     StatsInterpreter,
+    UniformStats,
     UniformStatsFactory,
     VPStatsFactory,
 )
@@ -2845,3 +2846,22 @@ def test_exact_idempotent_reduction_of_fills_is_fill():
     )
     stats = StatsInterpreter(ExactStatsFactory())(node, OrderedDict())
     assert stats.estimate_non_fill_values() == 0.0
+
+
+def test_uniform_stays_finite_past_int64_volumes():
+    # Eight fields of a million each span 1e48 entries, past int64.
+    fields = [Field(f"i{n}") for n in range(8)]
+    fill = StaticFillFType(np.float64(0))
+    factory = UniformStatsFactory()
+    p = 6e6 / 1e12
+    edges = [
+        UniformStats(BaseTensorStats((a, b), {a: 1e6, b: 1e6}, fill), nnz=6e6)
+        for a, b in zip(fields, fields[1:])
+    ]
+    path = factory.mapjoin(ffuncs.mul, *edges)
+    assert path.estimate_non_fill_values() == pytest.approx(p**7 * 1e48)
+    ends = factory.aggregate(ffuncs.add, np.float64(0), tuple(fields[1:-1]), path)
+    # Each of the 1e36 reduced entries of an output entry is non-fill with
+    # probability p^7, so it is non-fill with probability 1 - (1 - p^7)^1e36.
+    expected = -math.expm1(1e36 * math.log1p(-(p**7))) * 1e12
+    assert ends.estimate_non_fill_values() == pytest.approx(expected)
