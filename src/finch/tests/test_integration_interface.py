@@ -20,25 +20,42 @@ from finch.autoschedule import (
     INTERPRET_NOTATION_GALLEY,
 )
 from finch.codegen import NumbaCompiler
+from finch.compile_jl.julia import julia_available
 from finch.tensor import dense, element, fiber_tensor
 
 from .conftest import finch_assert_allclose
 from .test_sparse_update import LEVELS, run_copy
 
-PIPELINES = [
-    pytest.param(INTERPRET_LOGIC, id="interpret_logic"),
-    pytest.param(INTERPRET_NOTATION, id="interpret_notation"),
-    pytest.param(INTERPRET_NOTATION_GALLEY, id="interpret_notation_galley"),
-    pytest.param(INTERPRET_ASSEMBLY, id="interpret_assembly"),
-    pytest.param(COMPILE_NUMBA, id="compile_numba"),
-    pytest.param(COMPILE_NUMBA_GALLEY, id="compile_numba_galley"),
-    pytest.param(COMPILE_MLIR, id="compile_mlir", marks=pytest.mark.mlir_backend),
-    pytest.param(COMPILE_JULIA, id="compile_julia"),
-    pytest.param(COMPILE_JULIA_GALLEY, id="compile_julia_galley"),
-]
+REQUIRES_JULIA = pytest.mark.skipif(
+    not julia_available(),
+    reason="the julia extra (juliapkg, juliacall) is not installed",
+)
+
+
+@pytest.fixture(
+    scope="module",
+    params=[
+        pytest.param(INTERPRET_LOGIC, id="interpret_logic"),
+        pytest.param(INTERPRET_NOTATION, id="interpret_notation"),
+        pytest.param(INTERPRET_NOTATION_GALLEY, id="interpret_notation_galley"),
+        pytest.param(INTERPRET_ASSEMBLY, id="interpret_assembly"),
+        pytest.param(COMPILE_NUMBA, id="compile_numba"),
+        pytest.param(COMPILE_NUMBA_GALLEY, id="compile_numba_galley"),
+        pytest.param(COMPILE_MLIR, id="compile_mlir", marks=pytest.mark.mlir_backend),
+        pytest.param(COMPILE_JULIA, id="compile_julia", marks=REQUIRES_JULIA),
+        pytest.param(
+            COMPILE_JULIA_GALLEY, id="compile_julia_galley", marks=REQUIRES_JULIA
+        ),
+    ],
+)
+def pipeline(request):
+    return request.param
+
 
 # The Logic and Notation interpreters only run on ndarrays.
-NDARRAY_ONLY = (INTERPRET_LOGIC, INTERPRET_NOTATION, INTERPRET_NOTATION_GALLEY)
+@pytest.fixture(scope="module")
+def ndarray_only(pipeline):
+    return pipeline in (INTERPRET_LOGIC, INTERPRET_NOTATION, INTERPRET_NOTATION_GALLEY)
 
 
 PROGRAMS = {
@@ -96,16 +113,27 @@ PROGRAMS = {
 
 
 # Copied from test_sparse_update.py
-FORMATS = ["ndarray", "DD", "DS", "SS", "DH", "DB"]
+@pytest.fixture(params=["ndarray", "DD", "DS", "SS", "DH", "DB"])
+def fmt(request, ndarray_only):
+    if ndarray_only and request.param != "ndarray":
+        pytest.skip("interpreter only runs on ndarrays")
+    return request.param
+
+
+# Draws an input format: "ndarray", or one LEVELS letter per dimension.
+def formats(ndim, ndarray_only):
+    if ndarray_only:
+        return st.just("ndarray")
+    levels = st.text("".join(LEVELS), min_size=ndim, max_size=ndim)
+    return st.one_of(st.just("ndarray"), levels)
 
 
 # Converts a numpy array into a finch tensor of the given format.
 def _tensor(arr, fmt):
     if fmt == "ndarray":
         return finch.asarray(arr)
-    levels = fmt[0] * (arr.ndim - 1) + fmt[1]
     source_lvl = target_lvl = element(np.int64(0))
-    for char in reversed(levels):
+    for char in reversed(fmt):
         source_lvl, target_lvl = dense(source_lvl), LEVELS[char](target_lvl)
     source = fiber_tensor(source_lvl).from_numpy(arr)
     if source_lvl == target_lvl:
@@ -122,43 +150,38 @@ def _random(rng, shape):
 
 # Runs a program on a pipeline and compares it with numpy.
 def _check(pipeline, prgm, np_prgm, arrays, fmts):
-    if pipeline in NDARRAY_ONLY:
-        fmts = ["ndarray"] * len(arrays)
     args = [finch.defer(_tensor(a, f)) for a, f in zip(arrays, fmts, strict=True)]
     result = finch.compute(prgm(*args), ctx=pipeline)
     finch_assert_allclose(result, np_prgm(*arrays))
 
 
-@pytest.mark.parametrize("fmt", FORMATS)
 @pytest.mark.parametrize("program", list(PROGRAMS))
-@pytest.mark.parametrize("pipeline", PIPELINES)
 def test_program(rng, pipeline, program, fmt):
-    if pipeline in NDARRAY_ONLY and fmt != "ndarray":
-        pytest.skip("interpreter only runs on ndarrays")
     prgm, np_prgm, shapes = PROGRAMS[program]
     arrays = [_random(rng, s) for s in shapes]
-    _check(pipeline, prgm, np_prgm, arrays, [fmt] * len(arrays))
+    # Outer letter on all but the last dimension of every input.
+    fmts = [fmt if fmt == "ndarray" else fmt[0] * (a.ndim - 1) + fmt[1] for a in arrays]
+    _check(pipeline, prgm, np_prgm, arrays, fmts)
 
 
 @st.composite
-def einsum_programs(draw):
+def einsum_programs(draw, ndarray_only):
     letters = string.ascii_lowercase[:6]
-    sizes = {c: draw(st.integers(1, 3)) for c in letters}
+    sizes = {c: draw(st.integers(1, 10)) for c in letters}
     idx = st.lists(st.sampled_from(letters), min_size=1, max_size=3, unique=True)
     inputs = draw(st.lists(idx, min_size=1, max_size=3))
     used = sorted(set().union(*inputs))
     output = draw(st.permutations(used))[: draw(st.integers(0, len(used)))]
     subscripts = ",".join(map("".join, inputs)) + "->" + "".join(output)
     shapes = [tuple(sizes[c] for c in i) for i in inputs]
-    fmts = [draw(st.sampled_from(FORMATS)) for _ in inputs]
+    fmts = [draw(formats(len(i), ndarray_only)) for i in inputs]
     return subscripts, shapes, fmts, draw(st.integers(0, 2**32 - 1))
 
 
-@given(case=einsum_programs())
+@given(data=st.data())
 @settings(max_examples=5, deadline=None)
-@pytest.mark.parametrize("pipeline", PIPELINES)
-def test_random_program(pipeline, case):
-    subscripts, shapes, fmts, seed = case
+def test_random_program(pipeline, ndarray_only, data):
+    subscripts, shapes, fmts, seed = data.draw(einsum_programs(ndarray_only))
     rng = np.random.default_rng(seed)
     arrays = [_random(rng, s) for s in shapes]
     _check(
