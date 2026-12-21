@@ -1,5 +1,5 @@
 import _operator, builtins
-from numba import njit
+from numba import njit, prange
 import numpy
 from numpy import int64, float64
 
