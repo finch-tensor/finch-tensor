@@ -39,6 +39,7 @@ from finch.compile_jl.interop import jl_tensor_to_python, tensor_to_jl
 from finch.compile_jl.julia import jl, julia_available
 from finch.compile_jl.runtime import DefaultFinchJLRuntime
 from finch.finch_assembly import AssemblyKernelFType
+from finch.interface.constructor import to_scipy
 from finch.tensor import BufferizedNDArray
 from finch.tensor.patterns import (
     ChunkMaskTensor,
@@ -738,7 +739,7 @@ def test_compile_julia_sparse_diagonal(sparse_diagonal_data, sparse_format, k, d
         result = ft.compute(ft.defer(arg) * ft.defer(mask))
 
     expected = data * np.eye(*data.shape, k=k, dtype=dtype)
-    np.testing.assert_array_equal(_to_csr(result).to_scipy().toarray(), expected)
+    np.testing.assert_array_equal(to_scipy(_to_csr(result)).toarray(), expected)
 
 
 def test_compile_julia_sparse_diagonal_lowering(sparse_diagonal_data, file_regression):
@@ -775,7 +776,7 @@ def test_compile_julia_sparse_diagonal_lowering(sparse_diagonal_data, file_regre
         result = ft.compute(ft.defer(_csr_tensor(data)) * ft.defer(mask))
 
     expected = data * np.eye(*data.shape, dtype=DTYPE)
-    np.testing.assert_array_equal(_to_csr(result).to_scipy().toarray(), expected)
+    np.testing.assert_array_equal(to_scipy(_to_csr(result)).toarray(), expected)
     lowered = "\n\n".join(compiler.sources)
     file_regression.check(lowered, extension=".jl")
 
@@ -1002,7 +1003,7 @@ def test_compile_julia_fd_formatter_sparse_end_to_end(
         result = ft.compute(expr)
 
     csr_result = _to_csr(result)
-    np.testing.assert_allclose(csr_result.to_scipy().toarray(), expected)
+    np.testing.assert_allclose(to_scipy(csr_result).toarray(), expected)
 
 
 @pytest.mark.parametrize(
@@ -1058,7 +1059,7 @@ def test_compile_julia_galley_dense_matmul():
 
     # Galley picks the output levels, so densify through CSR rather than
     # assuming any particular level structure.
-    np.testing.assert_allclose(_to_csr(result).to_scipy().toarray(), a @ b)
+    np.testing.assert_allclose(to_scipy(_to_csr(result)).toarray(), a @ b)
 
 
 def test_compile_julia_galley_sparse_matmul():
@@ -1074,7 +1075,7 @@ def test_compile_julia_galley_sparse_matmul():
         ctx=COMPILE_JULIA_GALLEY,
     )
 
-    np.testing.assert_allclose(_to_csr(result).to_scipy().toarray(), a @ b)
+    np.testing.assert_allclose(to_scipy(_to_csr(result)).toarray(), a @ b)
 
 
 def test_compile_julia_galley_chained_matmul():
@@ -1091,7 +1092,7 @@ def test_compile_julia_galley_chained_matmul():
         ctx=COMPILE_JULIA_GALLEY,
     )
 
-    np.testing.assert_allclose(_to_csr(result).to_scipy().toarray(), a @ b @ c)
+    np.testing.assert_allclose(to_scipy(_to_csr(result)).toarray(), a @ b @ c)
 
 
 @pytest.mark.parametrize("scheduler", ["COMPILE_JULIA", "COMPILE_JULIA_GALLEY"])

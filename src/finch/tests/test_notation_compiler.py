@@ -10,6 +10,7 @@ from finch.compile import (
     make_extent,
 )
 from finch.finch_assembly import AssemblyInterpreter, AssemblyKernelFType
+from finch.interface.constructor import to_numpy
 from finch.symbolic import Reflector
 from finch.tensor import BufferizedNDArray
 
@@ -149,7 +150,7 @@ def test_matrix_multiplication(a, b):
         np.zeros(dtype=np.float64, shape=(a.shape[0], b.shape[1]))
     )
 
-    result = ntn_mod.matmul(c_buf, a_buf, b_buf).to_numpy()
+    result = to_numpy(ntn_mod.matmul(c_buf, a_buf, b_buf))
     expected = np.matmul(a, b)
     finch_assert_equal(result, expected)
 
@@ -162,7 +163,7 @@ def test_matrix_multiplication(a, b):
     )
 
     expected = np.matmul(a, b)
-    actual = asm_mod.matmul(c_buf, a_buf, b_buf).to_numpy()
+    actual = to_numpy(asm_mod.matmul(c_buf, a_buf, b_buf))
     finch_assert_equal(actual, expected)
 
 
@@ -367,12 +368,12 @@ def test_if_in_loop_is_lowered():
     # NOTATION interpreter is the reference semantics.
     ntn_mod = ntn.NotationInterpreter()(prgm)
     out_buf = BufferizedNDArray.from_numpy(np.zeros_like(a))
-    ntn_result = ntn_mod.masked_copy(out_buf, a_buf).to_numpy()
+    ntn_result = to_numpy(ntn_mod.masked_copy(out_buf, a_buf))
     finch_assert_equal(ntn_result, expected)
 
     # ASSEMBLY path must agree (this is what regressed).
     asm_program = NotationCompiler(Reflector())(prgm)  # ty: ignore[invalid-argument-type]
     asm_mod = AssemblyInterpreter()(asm_program)
     out_buf = BufferizedNDArray.from_numpy(np.zeros_like(a))
-    asm_result = asm_mod.masked_copy(out_buf, a_buf).to_numpy()
+    asm_result = to_numpy(asm_mod.masked_copy(out_buf, a_buf))
     finch_assert_equal(asm_result, expected)

@@ -4,7 +4,6 @@ import pytest
 
 import numpy as np
 
-import finch as fl
 import finch.finch_notation as ntn
 from finch.algebra import ffuncs
 from finch.autoschedule import (
@@ -32,6 +31,7 @@ from finch.finch_logic import (
     QueryInto,
     Table,
 )
+from finch.interface.constructor import from_scipy, to_numpy, to_scipy
 from finch.symbolic import PostOrderDFS
 from finch.tensor import BufferizedNDArray
 
@@ -81,10 +81,10 @@ def lifecycle(program):
 
 
 def run(program, binds):
-    return (
-        ntn.NotationInterpreter()(program)
-        .main(*with_workspaces(program, *binds.values()))[0]
-        .to_numpy()
+    return to_numpy(
+        ntn.NotationInterpreter()(program).main(
+            *with_workspaces(program, *binds.values())
+        )[0]
     )
 
 
@@ -323,7 +323,7 @@ def test_transpose_keeps_output_in_loop_order(axes, compiler):
     )
     program = NotationGenerator()(capture.last_prgm, capture.last_bindings, {}, None)
     result = compiler()(program).main(*with_workspaces(program, source, output))
-    finch_assert_equal(result[0].to_numpy(), expected)
+    finch_assert_equal(to_numpy(result[0]), expected)
 
 
 @pytest.mark.parametrize(
@@ -355,7 +355,7 @@ def test_transposed_fold_broadcasts_and_reduces(compiler):
     program = lower(plan, {A: source, C: output})
     result = compiler()(program).main(*with_workspaces(program, source, output))
     finch_assert_equal(
-        result[0].to_numpy(), 1 + np.broadcast_to(data.sum(axis=0)[:, None], (3, 4))
+        to_numpy(result[0]), 1 + np.broadcast_to(data.sum(axis=0)[:, None], (3, 4))
     )
 
 
@@ -375,7 +375,7 @@ def test_overwriting_with_an_empty_reduction_keeps_values(compiler, n):
     result = compiler()(program).main(*with_workspaces(program, source, output))
     # Overwriting along j keeps the last value, and an empty j writes nothing.
     expected = data[:, -1] if n else np.array([1.0, 2.0])
-    finch_assert_equal(result[0].to_numpy(), expected)
+    finch_assert_equal(to_numpy(result[0]), expected)
 
 
 def test_guarded_overwrite_keeps_previous_values_for_julia():
@@ -410,15 +410,15 @@ def test_sparse_transpose(compiler):
     import scipy.sparse as sps
 
     data = np.array([[0.0, 1.0, 0.0], [2.0, 0.0, 3.0]])
-    source = fl.FiberTensor.from_scipy_csr(sps.csr_array(data))
-    output = fl.FiberTensor.from_scipy_csr(sps.csr_array(np.zeros(data.T.shape)))
+    source = from_scipy(sps.csr_array(data))
+    output = from_scipy(sps.csr_array(np.zeros(data.T.shape)))
     capture = LogicCapture()
     transpose = fuse_loop_order(Query(Table(C, (j, i)), Table(A, (i, j))), (j, i))
     plan = Plan((transpose, Produces((C,))))
     CompilerFormLowerer(capture)(plan, {A: source.ftype, C: output.ftype}, {}, None)
     program = NotationGenerator()(capture.last_prgm, capture.last_bindings, {}, None)
     result = compiler()(program).main(*with_workspaces(program, source, output))
-    finch_assert_equal(result[0].to_scipy().toarray(), data.T)
+    finch_assert_equal(to_scipy(result[0]).toarray(), data.T)
 
 
 @pytest.mark.parametrize("form", [LoopOrderedForm, FormattedForm])

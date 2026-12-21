@@ -14,6 +14,7 @@ from finch.finch_logic import (
     MapJoin,
     Table,
 )
+from finch.interface.constructor import to_numpy
 from finch.symbolic import UnvalidatedForm
 
 
@@ -50,7 +51,7 @@ def test_caching_factorizer_computes_programs():
     (_, j, k, _), (A, B, C), (a, b, c) = _inputs()
     scheduler = LogicNormalizer(FactorCacheEvaluator(INTERPRET_NOTATION))
     result = scheduler(_matmul(_matmul(a, b, j), c, k))
-    assert np.allclose(result.tns.to_numpy(), A @ B @ C)
+    assert np.allclose(to_numpy(result.tns), A @ B @ C)
 
 
 def test_caching_factorizer_reuses_queries():
@@ -62,7 +63,7 @@ def test_caching_factorizer_reuses_queries():
 
     alone = CountingEvaluator(INTERPRET_NOTATION)
     scheduler = LogicNormalizer(FactorCacheEvaluator(alone))
-    assert np.allclose(scheduler(plus).tns.to_numpy(), A @ B + D)
+    assert np.allclose(to_numpy(scheduler(plus).tns), A @ B + D)
     calls = alone.calls
     scheduler(plus)
     assert alone.calls == calls
@@ -71,7 +72,7 @@ def test_caching_factorizer_reuses_queries():
     scheduler = LogicNormalizer(FactorCacheEvaluator(shared))
     scheduler(ab)
     before = shared.calls
-    assert np.allclose(scheduler(plus).tns.to_numpy(), A @ B + D)
+    assert np.allclose(to_numpy(scheduler(plus).tns), A @ B + D)
     assert shared.calls - before < calls
 
 

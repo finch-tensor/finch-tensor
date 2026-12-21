@@ -989,8 +989,8 @@ def test_e2e_c_csr_multiply():
     a = sps.random(20, 30, density=0.2, format="csr", random_state=1)
     b = sps.random(20, 30, density=0.2, format="csr", random_state=2)
 
-    wa = finch.defer(finch.FiberTensor.from_scipy_csr(a))
-    wb = finch.defer(finch.FiberTensor.from_scipy_csr(b))
+    wa = finch.defer(finch.asarray(a))
+    wb = finch.defer(finch.asarray(b))
 
     result = finch.compute(finch.multiply(wa, wb))
     finch_assert_equal(result, a.multiply(b).toarray())

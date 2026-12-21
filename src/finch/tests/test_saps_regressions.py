@@ -10,6 +10,7 @@ import finch as ft
 from finch.algebra import cansplitpush, ffuncs, repeat_operator
 from finch.autoschedule import COMPILE_JULIA_GALLEY, with_default_scheduler
 from finch.compile_jl.julia import julia_available
+from finch.interface.constructor import to_numpy
 
 pytestmark = pytest.mark.skipif(
     not julia_available(),
@@ -24,7 +25,7 @@ def _galley_scheduler():
 
 
 def _dense(x):
-    return np.asarray(ft.to_numpy(ft.asarray(x)))
+    return np.asarray(to_numpy(ft.asarray(x)))
 
 
 def test_index_julia_owned_result_with_dynamic_fill():

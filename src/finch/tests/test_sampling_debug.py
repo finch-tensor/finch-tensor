@@ -29,6 +29,7 @@ from finch.finch_logic import (
     Query,
     Table,
 )
+from finch.interface.constructor import to_numpy
 
 i, j, k = Field("i"), Field("j"), Field("k")
 rng = np.random.default_rng(0)
@@ -43,6 +44,8 @@ def materialize(sketch):
         from finch.compile_jl.julia import jl
 
         return jl.Array(tensor_to_jl(result)).to_numpy().transpose()
+    if isinstance(result, fl.FiberTensor):
+        return to_numpy(result)
     return result.to_numpy() if hasattr(result, "to_numpy") else np.asarray(result)
 
 

@@ -8,6 +8,7 @@ from finch.algebra import Tensor, ffuncs, ftype, is_dynamic
 from finch.compile import NotationCompiler, make_extent
 from finch.compile.looplets import Run
 from finch.finch_notation.interpreter import FullView
+from finch.interface.constructor import to_numpy
 from finch.symbolic import PostOrderDFS, Reflector, ScopedDict
 from finch.tensor import BufferizedNDArray
 
@@ -21,7 +22,7 @@ def test_full_interpreter(shape):
     assert isinstance(tensor, FullView)
     assert isinstance(tensor, Tensor)
     assert tensor.fill_value == 7
-    np.testing.assert_array_equal(tensor.to_numpy(), np.full(shape, 7))
+    np.testing.assert_array_equal(to_numpy(tensor), np.full(shape, 7))
     assert tensor.shape == shape
     assert tensor.ftype == full.result_type
     for r, dim in enumerate(shape):
@@ -101,7 +102,7 @@ def test_full_compiler():
     compiled = asm.AssemblyInterpreter()(NotationCompiler(Reflector())(program))  # ty: ignore[invalid-argument-type]
     for value in (np.int64(7), np.int64(11)):
         for module in (interpreted, compiled):
-            actual = module.read_full(buf, value).to_numpy()
+            actual = to_numpy(module.read_full(buf, value))
             np.testing.assert_array_equal(actual, np.full((2, 3), value))
 
 

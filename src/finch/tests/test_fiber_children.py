@@ -14,6 +14,7 @@ from finch.algebra import (
     ftype,
 )
 from finch.compile.lower import AssemblyContext
+from finch.interface.constructor import to_numpy
 from finch.symbolic import PostWalk, Rewrite, ScopedDict
 from finch.tensor import (
     BufferizedNDArray,
@@ -139,7 +140,7 @@ def test_ndarray_child_position_and_operation():
         )
     )
     interpreter(asm.Block(ctx.emit()))
-    assert tensor.to_numpy()[1, 0] == 13
+    assert to_numpy(tensor)[1, 0] == 13
 
 
 def test_fiber_position_and_index_rewriting():

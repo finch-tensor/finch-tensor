@@ -33,6 +33,7 @@ from finch.autoschedule.tensor_stats import DenseStatsFactory, FDStatsFactory
 from finch.autoschedule.util import fuse_loop_order
 from finch.codegen import NumbaCompiler
 from finch.compile import NotationCompiler
+from finch.interface.constructor import to_numpy
 
 
 @pytest.fixture(params=["notation", "assembly", "numba"])
@@ -73,8 +74,8 @@ def test_query_redefines_shape(shape):
     result = lgc.LogicInterpreter()(
         plan, {a: ft.asarray(data_a), b: ft.asarray(data_b)}
     )
-    np.testing.assert_array_equal(result[0].to_numpy(), data_a)
-    np.testing.assert_array_equal(result[1].to_numpy(), data_b)
+    np.testing.assert_array_equal(to_numpy(result[0]), data_a)
+    np.testing.assert_array_equal(to_numpy(result[1]), data_b)
 
 
 def test_query_reads_previous_shape_before_rebinding():
@@ -98,8 +99,8 @@ def test_query_reads_previous_shape_before_rebinding():
     result = lgc.LogicInterpreter()(plan, bindings)[0]
     assert bindings[a] is result
     assert result is not original
-    np.testing.assert_array_equal(result.to_numpy(), data.sum(axis=1))
-    np.testing.assert_array_equal(original.to_numpy(), data)
+    np.testing.assert_array_equal(to_numpy(result), data.sum(axis=1))
+    np.testing.assert_array_equal(to_numpy(original), data)
 
 
 @pytest.mark.parametrize("op", [ffuncs.add, ffuncs.overwrite])
@@ -117,7 +118,7 @@ def test_queryinto_rejects_shape_change(op, old_size, new_size):
     with pytest.raises(ValueError):
         lgc.LogicInterpreter()(query, bindings)
     assert bindings[a] is original
-    np.testing.assert_array_equal(original.to_numpy(), np.arange(old_size))
+    np.testing.assert_array_equal(to_numpy(original), np.arange(old_size))
 
 
 @pytest.mark.parametrize("op", [ffuncs.add, ffuncs.overwrite])
@@ -137,8 +138,8 @@ def test_queryinto_uses_redefined_shape(op):
     redefined = bindings[a]
     interpreter(update, bindings)
     assert bindings[a] is redefined
-    np.testing.assert_array_equal(redefined.to_numpy(), op(np.arange(5), np.arange(5)))
-    np.testing.assert_array_equal(original.to_numpy(), np.arange(3))
+    np.testing.assert_array_equal(to_numpy(redefined), op(np.arange(5), np.arange(5)))
+    np.testing.assert_array_equal(to_numpy(original), np.arange(3))
 
 
 @pytest.mark.parametrize(
@@ -294,8 +295,8 @@ def test_compiled_intermediate_redefinition(scheduler):
         )
     )
     result = scheduler(plan, {a: ft.asarray(data_a), b: ft.asarray(data_b)})
-    np.testing.assert_array_equal(result[0].to_numpy(), data_a + 1)
-    np.testing.assert_array_equal(result[1].to_numpy(), data_b + 2)
+    np.testing.assert_array_equal(to_numpy(result[0]), data_a + 1)
+    np.testing.assert_array_equal(to_numpy(result[1]), data_b + 2)
 
 
 def test_allocated_buffer_redefinition(executor):
@@ -327,9 +328,9 @@ def test_allocated_buffer_redefinition(executor):
             {a: ft.asarray(data_a), b: ft.asarray(data_b), out: original},
         )
         assert original.shape == (new_size,)
-        np.testing.assert_array_equal(copied.to_numpy(), data_a)
-        np.testing.assert_array_equal(result.to_numpy(), 2 * data_b)
-        np.testing.assert_array_equal(original.to_numpy(), 2 * data_b)
+        np.testing.assert_array_equal(to_numpy(copied), data_a)
+        np.testing.assert_array_equal(to_numpy(result), 2 * data_b)
+        np.testing.assert_array_equal(to_numpy(original), 2 * data_b)
     assert len(executor.cached_kernels) == 1
 
 
@@ -366,5 +367,5 @@ def test_redefinition_preserves_query_unit_dimensions(executor):
     (result,) = executor(plan, {a: original, b: ft.asarray(np.array(2))})
     assert result.shape == (1,)
     assert original.shape == (1,)
-    np.testing.assert_array_equal(result.to_numpy(), [2])
-    np.testing.assert_array_equal(original.to_numpy(), [2])
+    np.testing.assert_array_equal(to_numpy(result), [2])
+    np.testing.assert_array_equal(to_numpy(original), [2])

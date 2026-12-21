@@ -13,6 +13,7 @@ from finch.autoschedule.formatter.formatter import DefaultLogicFormatter
 from finch.autoschedule.util import fuse_loop_order
 from finch.codegen import NumbaCompiler
 from finch.compile import NotationCompiler
+from finch.interface.constructor import to_numpy
 from finch.tensor import BufferizedNDArray, BufferizedNDArrayFType
 
 
@@ -116,7 +117,7 @@ def test_logic_interpreter_sizes_query_outputs():
         values = np.arange(np.prod(shape), dtype=np.int64).reshape(shape)
         (result,) = executor(plan, {a: BufferizedNDArray.from_numpy(values)})
         assert result.shape == values.T.shape
-        np.testing.assert_array_equal(result.to_numpy(), values.T)
+        np.testing.assert_array_equal(to_numpy(result), values.T)
     assert len(executor.cached_kernels) == 1
 
 

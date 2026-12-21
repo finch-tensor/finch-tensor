@@ -66,6 +66,7 @@ from finch.finch_logic import (
     Table,
 )
 from finch.finch_notation.interpreter import NotationInterpreter
+from finch.interface.constructor import to_numpy
 from finch.symbolic import UnvalidatedForm
 
 from .conftest import finch_assert_allclose
@@ -365,7 +366,7 @@ def test_scalar_correctness_matrix(ctx, op, np_op, values):
     x = finch.asarray(arr)
     for v in values:
         out = finch.compute(op(finch.defer(x), v), ctx=ctx)
-        result = out.to_numpy()
+        result = to_numpy(out)
         expected = np_op(arr, v)
         np.testing.assert_array_equal(result, expected)
         assert not is_dynamic(out.fill_value)
@@ -396,9 +397,7 @@ def test_order_independence():
         executor, ctx = _cached_scheduler()
         arr = np.arange(3.0)
         x = finch.asarray(arr)
-        outs = {
-            v: finch.compute(finch.defer(x) * v, ctx=ctx).to_numpy() for v in values
-        }
+        outs = {v: to_numpy(finch.compute(finch.defer(x) * v, ctx=ctx)) for v in values}
         return outs, len(executor.cached_kernels)
 
     outs_a, kernels_a = run([0.0, 3.0])
@@ -446,9 +445,7 @@ def test_galley_order_independence():
         executor, ctx = _cached_galley_scheduler()
         arr = np.arange(3.0)
         x = finch.asarray(arr)
-        outs = {
-            v: finch.compute(finch.defer(x) * v, ctx=ctx).to_numpy() for v in values
-        }
+        outs = {v: to_numpy(finch.compute(finch.defer(x) * v, ctx=ctx)) for v in values}
         return outs, len(executor.cached_kernels)
 
     outs_a, kernels_a = run([0.0, 3.0])
@@ -529,7 +526,7 @@ def test_sparse_dynamic_fill_channel(backend):
     for fill in [3.0, 7.0]:
         a, a_np = _sparse_fiber(fill, cls=_DynamicFillFiber)
         out = finch.compute(finch.defer(a) + finch.defer(b), ctx=sched)
-        np.testing.assert_array_equal(out.to_numpy(), a_np + b_np)
+        np.testing.assert_array_equal(to_numpy(out), a_np + b_np)
     assert len(executor.cached_kernels) == 1
 
 
@@ -579,7 +576,7 @@ def test_declare_sets_a_dynamic_fill(loader):
     program = NotationGenerator()(plan, {A: a.ftype, C: c.ftype}, {}, None)
     loader()(program).main(a, c)
     assert c.fill_value == 3.0
-    np.testing.assert_array_equal(c.to_numpy(), [2.0, 3.0])
+    np.testing.assert_array_equal(to_numpy(c), [2.0, 3.0])
 
 
 # The logic interpreter computes the fills of its results from values, so they
@@ -609,7 +606,7 @@ def test_lazy_functions_keep_a_dynamic_fill(ctx, dynamic, op, expected):
     result = finch.compute(lazy_result, **({} if ctx is None else {"ctx": ctx}))
     assert bool(is_dynamic(result.fill)) == dynamic
     assert result.fill_value == 9.0
-    np.testing.assert_array_equal(result.to_numpy(), expected)
+    np.testing.assert_array_equal(to_numpy(result), expected)
 
 
 def test_backend_refusal_propagates():

@@ -7,6 +7,7 @@ from typing import Generic, TypeVar, overload
 
 import numpy as np
 
+import finch
 from finch.algebra.tensor import TensorFType
 from finch.finch_logic import (
     Aggregate,
@@ -229,7 +230,7 @@ def calculate_estimated_error(
 
     errors = []
     for actual_tns, stats_obj in zip(actual_result, stats_result, strict=True):
-        actual_nnz = float(np.count_nonzero(actual_tns.to_numpy()))
+        actual_nnz = float(np.count_nonzero(finch.interface.to_numpy(actual_tns)))
         if isinstance(stats_obj, NumericStats):
             est_nnz = float(stats_obj.estimate_non_fill_values())
         else:
