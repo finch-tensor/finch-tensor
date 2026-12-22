@@ -40,6 +40,7 @@ from finch.tensor.patterns import (
     ReverseTensor,
     RollTensor,
     SplitMaskTensor,
+    ToeplitzMaskTensor,
     UpperTriangleTensor,
 )
 
@@ -343,6 +344,12 @@ def _pattern_tensor_to_jl(obj: PatternTensor):
             mask = jl.Finch.onehotmask(int(obj._index) + 1)
         case ParityMaskTensor():
             mask = jl.Finch.paritymask(int(obj._parity))
+        case ToeplitzMaskTensor():
+            # The reversed axes are (i, r, h), and toeplitz adds r to h. One less
+            # offset turns 1-based i == h + r + k into 0-based i == h + r + k.
+            mask = jl.Finch.toeplitz(
+                jl.Finch.offset(jl.Finch.diagmask, 0, int(obj._k) - 1), 2
+            )
         case ReshapeMaskTensor():
             # Reshape masks have no preferred traversal, but reversing their
             # axes would flatten them in column-major order, so they are

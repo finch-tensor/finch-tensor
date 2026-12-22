@@ -738,6 +738,82 @@ class EyeTensor(PatternTensor):
         return self
 
 
+@dataclass(frozen=True, eq=False)
+class ToeplitzMaskTensorFType(EyeTensorFType):
+    @property
+    def struct_name(self):
+        return "ToeplitzMaskTensor"
+
+    @property
+    def lvl_t(self):
+        return ToeplitzMaskLevelFType(self)
+
+
+@dataclass(unsafe_hash=True)
+class ToeplitzMaskLevelFType(EyeLevelFType):
+    @property
+    def struct_name(self):
+        return "ToeplitzMaskLevel"
+
+    @property
+    def lvl_t(self):
+        return ToeplitzMaskLevelFType(self.tns, self.nind + 1)
+
+    def level_unfurl(self, ctx, lvl, ext, mode, proto, pos):
+        if self.nind < 2:
+            return lplt.Lookup(
+                lambda ctx, idx: lplt.Run(
+                    ntn.Fiber(ntn.Child(lvl.lvl), lvl.pos, (*lvl.idxs, idx))
+                )
+            )
+        # An input holds the pattern only where it is offset by k from the sum of
+        # its output and tap.
+        h, r = lvl.idxs[-2:]
+        diag = ntn.Call(ntn.L(ffuncs.add), (h, r))
+        k = dict(self.tns._constructor_kwargs)["k"]
+        if k:
+            diag = ntn.Call(ntn.L(ffuncs.add), (diag, ntn.L(r.result_type(k))))
+
+        def run(val):
+            return lambda ctx, idx: lplt.Run(ntn.Full(ntn.Literal(val)))
+
+        return lplt.Sequence(
+            head=run(self.fill_type.value),
+            split=lambda ctx, ext: diag,
+            tail=lambda ctx, idx: lplt.Sequence(
+                head=run(self.tns._pattern_value),
+                split=lambda ctx, ext: ntn.Call(
+                    ntn.L(ffuncs.add), (diag, ext.get_unit())
+                ),
+                tail=run(self.fill_type.value),
+            ),
+        )
+
+
+class ToeplitzMaskTensor(PatternTensor):
+    def __init__(self, shape, *, k: int = 0, dtype=None):
+        self._k = k
+        PatternTensor.__init__(self, shape, ndim=3, dtype=dtype, k=self._k)
+
+    def contains(self, h, r, i) -> bool:
+        return i - (h + r) == self._k
+
+    @property
+    def ftype(self):
+        return ToeplitzMaskTensorFType(
+            self._fill_value.ftype,
+            self._pattern_value,
+            self._element_type,
+            tuple(ftype(dim) for dim in self.shape),
+            type(self),
+            self._constructor_kwargs,
+        )
+
+    def declare(self, init, op, shape):
+        self._shape = tuple(int(dim) for dim in shape)
+        return self
+
+
 class UpperTriangleTensor(PatternTensor):
     def __init__(self, shape, *, k: int = 0, dtype=None):
         self._k = k

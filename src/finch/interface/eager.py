@@ -1637,6 +1637,49 @@ def einop(prgm: str, /, **kwargs: Any) -> Any:
     return compute(lazy.einop(prgm, **kwargs))
 
 
+def conv(x, f, /, *, padding: int = 0):
+    """Compute an N-D convolution of ``x`` with the filter ``f``.
+
+    Like ``torch.nn.functional.conv*d``, this is a cross-correlation: the filter is
+    not flipped. Stride and dilation are 1.
+
+    Args:
+        x: Input with shape ``(in_channels, *in_size)``, or
+            ``(batch, in_channels, *in_size)``.
+        f: Filter with shape ``(out_channels, in_channels, *kernel_size)``. A sparse
+            filter skips its zeros.
+        padding: Number of zeros added to both ends of each spatial axis.
+
+    Returns:
+        Output with shape ``(out_channels, *out_size)``, with ``batch`` first if
+        ``x`` has it, where each ``out_size`` is
+        ``in_size + 2 * padding - kernel_size + 1``.
+    """
+    if isinstance(x, lazy.LazyTensor) or isinstance(f, lazy.LazyTensor):
+        return lazy.conv(x, f, padding=padding)
+    return compute(lazy.conv(x, f, padding=padding))
+
+
+def pool(x, kernel_size, /):
+    """Compute the maximum of each window of ``x``.
+
+    The windows tile the last ``len(kernel_size)`` axes without overlap, like
+    ``torch.nn.functional.max_pool*d`` with the stride equal to the kernel size.
+    If an axis is not a multiple of its kernel size, the last window is shorter.
+
+    Args:
+        x: Input with shape ``(*batch, *in_size)``.
+        kernel_size: Size of the window along each spatial axis.
+
+    Returns:
+        Output with shape ``(*batch, *out_size)``, where each ``out_size`` is
+        ``ceil(in_size / kernel_size)``.
+    """
+    if isinstance(x, lazy.LazyTensor):
+        return lazy.pool(x, kernel_size)
+    return compute(lazy.pool(x, kernel_size))
+
+
 def einsum(*args, **kwargs):
     """
     einsum(subscripts, *operands)

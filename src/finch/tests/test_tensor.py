@@ -40,6 +40,7 @@ from finch.tensor import (
     SparseCOOLevel,
     SparseListLevel,
     SplitMaskTensor,
+    ToeplitzMaskTensor,
     UpperTriangleTensor,
 )
 from finch.tensor.traits import (
@@ -396,6 +397,7 @@ def test_bufferized_ndarray_level_format_properties():
         (OddEvenMergeSortLowerMaskTensor(8, p=2, k=1), []),
         (OneHotMaskTensor(5, index=2), []),
         (ParityMaskTensor(5), []),
+        (ToeplitzMaskTensor((4, 3, 6)), []),
     ],
 )
 def test_symbolic_tensor_level_format_properties(tensor, expected):
@@ -592,6 +594,33 @@ def test_random_mask_requires_integer_seed():
 def test_random_mask_requires_nonnegative_shape():
     with pytest.raises(ValueError, match="shape dimensions must be nonnegative"):
         RandomMaskTensor((3, -1), 0.5)
+
+
+@pytest.mark.parametrize("k", [-1, 0, 2])
+def test_toeplitz_mask_holds_shifted_diagonals(k):
+    mask = ToeplitzMaskTensor((4, 3, 6), k=k)
+    expected = np.zeros(mask.shape)
+    for h, r in np.ndindex(4, 3):
+        if 0 <= h + r + k < 6:
+            expected[h, r, h + r + k] = 1
+
+    actual = np.array([mask[idx].item() for idx in np.ndindex(mask.shape)])
+
+    np.testing.assert_array_equal(actual.reshape(mask.shape), expected)
+
+
+@pytest.mark.usefixtures("numba_compiler")
+@pytest.mark.parametrize("k", [-1, 0, 1])
+def test_toeplitz_mask_selects_sliding_windows(k):
+    x = np.arange(1.0, 8.0)
+    mask = ToeplitzMaskTensor((5, 3, 7), k=k)
+    # Windows that run past either end of x read zeros, like zero padding.
+    padded = np.pad(x, 1)
+    expected = np.lib.stride_tricks.sliding_window_view(padded, 3)[1 + k : 6 + k]
+
+    windows = finch.einop("W[h,r] += M[h,r,i] * x[i]", M=mask, x=x)
+
+    np.testing.assert_array_equal(windows.to_numpy(), expected)
 
 
 def test_random_mask_requires_intp_dimensions():
