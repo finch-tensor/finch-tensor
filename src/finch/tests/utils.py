@@ -4,6 +4,8 @@ import pytest
 
 import numpy as np
 
+from finch import ffuncs
+from finch.algebra import FinchOperator, SingletonOperatorFType
 from finch.autoschedule.cost_models import LoopBasis
 from finch.autoschedule.cost_models.loop_cost_models import transposed
 from finch.autoschedule.stages import LoopOrderedForm
