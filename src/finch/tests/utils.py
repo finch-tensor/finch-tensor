@@ -32,6 +32,29 @@ def with_workspaces(program, *args):
     )
 
 
+class _BumpFType(SingletonOperatorFType):
+    @property
+    def operator(self):
+        return bump
+
+    def return_type(self, *args):
+        return ffuncs.add.ftype.return_type(*args)
+
+
+class _Bump(FinchOperator):
+    """adds its arguments, but its ftype doesn't say it's pure"""
+
+    @property
+    def ftype(self):
+        return _BumpFType()
+
+    def __call__(self, *args):
+        return ffuncs.add(*args)
+
+
+bump = _Bump()
+
+
 class TransposeBasis(LoopBasis, LoopOrderedForm):
     """
     The dense and sparse entries of the tables each prefix transposes, a basis
