@@ -7,6 +7,8 @@ import numpy as np
 from finch.autoschedule.cost_models import LoopBasis
 from finch.autoschedule.cost_models.loop_cost_models import transposed
 from finch.autoschedule.stages import LoopOrderedForm
+from finch import ffuncs
+from finch.algebra import FinchOperator, SingletonOperatorFType
 
 
 def mlir_backend(func):
@@ -50,3 +52,24 @@ class TransposeBasis(LoopBasis, LoopOrderedForm):
             dense = 0 < space < float("inf") and nnz / space > 0.1
             features[0, 0 if dense else 1] += nnz
         return features
+class _BumpFType(SingletonOperatorFType):
+    @property
+    def operator(self):
+        return bump
+
+    def return_type(self, *args):
+        return ffuncs.add.ftype.return_type(*args)
+
+
+class _Bump(FinchOperator):
+    """adds its arguments, but its ftype doesn't say it's pure"""
+
+    @property
+    def ftype(self):
+        return _BumpFType()
+
+    def __call__(self, *args):
+        return ffuncs.add(*args)
+
+
+bump = _Bump()
