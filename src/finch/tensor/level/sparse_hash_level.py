@@ -1262,6 +1262,31 @@ class SparseHashLevelFType(SingleDimensionLevelFType, MutableStructFType):
 
 
 def sparse_hash(lvl_t, dimension_type=None):
+    """Create a level that stores the slices holding non-fill values in a hash table.
+
+    The hash table maps each stored index to its slice. This layout suits
+    workloads that write entries out of order.
+
+    Args:
+        lvl_t: The format of the level below this one.
+        dimension_type: The index type. Defaults to `finch.intp`.
+
+    Returns:
+        A `SparseHashLevelFType`.
+
+    Examples:
+        Build a format whose rows are hash tables and an empty 4 x 3 tensor in it:
+
+        >>> import finch
+        >>> fmt = finch.fiber_tensor(
+        ...     finch.dense(finch.sparse_hash(finch.element(0.0), finch.intp))
+        ... )
+        >>> fmt.ndim
+        2
+        >>> A = fmt.construct((4, 3))
+        >>> tuple(int(n) for n in A.shape)
+        (4, 3)
+    """
     return SparseHashLevelFType(lvl_t, dimension_type or ftypes.intp)
 
 
