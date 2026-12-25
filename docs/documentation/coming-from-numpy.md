@@ -76,7 +76,7 @@ finch.autoschedule.set_default_backend(COMPILE_NUMBA_GALLEY)
 ```py
 @finch.jit
 def add_with_self(a):
-    return A + A
+    return a + a
 
 add_with_self(array_10x10)
 ```
