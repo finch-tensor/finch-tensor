@@ -95,19 +95,13 @@ class ScalarFType(TensorFType, ImmutableStructFType):
         if is_dynamic(self._fill_type):
             # A scalar's fill defaults to its value.
             return Scalar(val, device=self._device)
-        return Scalar(
-            val, fill_value=resolve_fill(self._fill_type), device=self._device
-        )
+        return ConstantScalar(val, device=self._device)
 
     def with_fill(self, fill_type: AbstractFillFType) -> ScalarFType:
         return ScalarFType(self._element_type, fill_type, self._device)
 
     def fisinstance(self, other):
         other_t = ftype(other)
-        match other:
-            case Scalar(_fill_value=fill) if is_static(self._fill_type):
-                # The ftype of a scalar is dynamic, even if its fill is static.
-                other_t = other_t.with_fill(fill.ftype)
         if is_dynamic(self._fill_type) and isinstance(other_t, ScalarFType):
             # A dynamic-fill ftype accepts any fill value of matching dtype.
             other_t = other_t.with_fill(self._fill_type)
