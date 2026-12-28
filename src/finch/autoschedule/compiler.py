@@ -645,7 +645,9 @@ def concordize(
                         latest = order.index(idx)
                     elif idx in order:
                         s = ntn.Variable(gensym("s"), idx.result_type)
-                        pending.append((s, loops[order.index(idx)], {idx, *idxs_2}))
+                        # A select also depends on whatever earlier selects do.
+                        deps = {idx, *idxs_2}.union(*(deps for *_, deps in pending))
+                        pending.append((s, loops[order.index(idx)], deps))
                         idx, latest = s, len(order)
                     idxs_2.append(idx)
                 if pending and mode.safe:

@@ -639,9 +639,9 @@ def test_pattern_tensors_share_parent(tensor):
         EyeTensor((2, 3)),
     ],
 )
-def test_symbolic_tensors_reject_materialization(tensor):
-    with pytest.raises(NotImplementedError, match="does not support to_numpy"):
-        tensor.to_numpy()
+def test_symbolic_tensors_materialize(tensor):
+    expected = [tensor[idxs].item() for idxs in np.ndindex(tensor.shape)]
+    np.testing.assert_array_equal(tensor.to_numpy().ravel(), expected)
     with pytest.raises(NotImplementedError, match="does not support to_scipy"):
         tensor.to_scipy()
 

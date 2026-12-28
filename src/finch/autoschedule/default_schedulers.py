@@ -226,6 +226,7 @@ COMPILE_C = LogicNormalizer(
             )
         ),
         cache=True,
+        compiled=True,
     )
 )
 

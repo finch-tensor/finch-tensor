@@ -40,6 +40,7 @@ from finch.algebra import (
 from finch.algebra.algebra import is_specializable_value
 from finch.algebra.ftypes import (
     FDTypeBoolean,
+    none_,
     np_dtype,
 )
 from finch.autoschedule.tensor_stats import StatsInterpreter
@@ -1392,6 +1393,15 @@ def maximum(x1, x2) -> LazyTensor:
 
 
 def clip(x, /, min=None, max=None) -> LazyTensor:
+    # A bound of None is left out, since compiled kernels cannot take it.
+    x, min, max = defer(x), defer(min), defer(max)
+    match min.element_type == none_, max.element_type == none_:
+        case True, True:
+            return x
+        case False, True:
+            return astype(maximum(x, min), x.element_type)
+        case True, False:
+            return astype(minimum(x, max), x.element_type)
     return elementwise(ffuncs.clip, x, min, max)
 
 
