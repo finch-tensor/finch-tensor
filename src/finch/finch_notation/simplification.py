@@ -1,5 +1,5 @@
 from finch import finch_notation as ntn
-from finch.algebra import FinchOperatorFType, is_identity
+from finch.algebra import FinchOperatorFType, ffuncs, is_identity
 from finch.compile import looplets
 from finch.symbolic import simplify_rules
 from finch.symbolic.rewriters import Chain, Fixpoint, PostWalk, Rewrite
@@ -26,6 +26,10 @@ class LoopletSimplify(UnvalidatedForm, NotationTransform):
                 )
             ):
                 return ntn.Literal(val)
+            case ntn.Call(ntn.Literal(ffuncs.where), (ntn.Literal(cond), x, y)):
+                choice = x if cond else y
+                if choice.result_type == term.result_type:
+                    return choice
             case ntn.If(ntn.Literal(val), body):
                 return body if val else ntn.Block(())
             # Incrementing by the identity of the update leaves the tensor as
