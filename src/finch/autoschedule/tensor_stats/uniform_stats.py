@@ -14,6 +14,13 @@ from .tensor_stats import BaseTensorStats, BaseTensorStatsFactory
 from .util import get_lp_norms
 
 
+def volume(stats: BaseTensorStats, idxs: Iterable[Field]) -> float:
+    """The number of entries over idxs, as a float: a product of many large
+    dimensions overflows int64, as get_dim_space_size reports with inf, but a
+    float holds it, so densities stay finite."""
+    return math.prod(float(stats.dim_sizes[idx]) for idx in idxs)
+
+
 class UniformStatsFactory(
     BaseTensorStatsFactory["UniformStats"], StatsFactory["UniformStats"]
 ):
@@ -38,7 +45,7 @@ class UniformStatsFactory(
     ) -> UniformStats:
         base = super()._mapjoin_defs(op, *union_args)
 
-        new_vol = base.get_dim_space_size(base.index_order)
+        new_vol = volume(base, base.index_order)
 
         if new_vol == 0.0:
             return UniformStats(base, nnz=0.0)
@@ -46,7 +53,7 @@ class UniformStatsFactory(
         inv_p = 1.0
 
         for s in union_args:
-            vol = s.get_dim_space_size(s.index_order)
+            vol = volume(s, s.index_order)
             if isinstance(s, NumericStats):
                 p = s.estimate_non_fill_values() / vol if vol > 0 else 0.0
                 inv_p *= 1 - p
@@ -61,7 +68,7 @@ class UniformStatsFactory(
         self, op: FinchOperator, *join_args: UniformStats
     ) -> UniformStats:
         base = super()._mapjoin_defs(op, *join_args)
-        new_vol = base.get_dim_space_size(base.index_order)
+        new_vol = volume(base, base.index_order)
 
         if new_vol == 0.0:
             return UniformStats(base, nnz=0.0)
@@ -69,7 +76,7 @@ class UniformStatsFactory(
         res_p = 1.0
 
         for s in join_args:
-            vol = s.get_dim_space_size(s.index_order)
+            vol = volume(s, s.index_order)
             if isinstance(s, NumericStats):
                 p = s.estimate_non_fill_values() / vol if vol > 0 else 0.0
                 res_p *= p
@@ -86,10 +93,10 @@ class UniformStatsFactory(
         stats: UniformStats,
     ) -> UniformStats:
         base = self.aggregate_def(op, init, reduce_indices, stats)
-        res_vol = base.get_dim_space_size(base.index_order)
+        res_vol = volume(base, base.index_order)
         red_set = set(reduce_indices) & set(stats.index_order)
-        k = math.prod(int(stats.dim_sizes[x]) for x in red_set)
-        old_vol = stats.get_dim_space_size(stats.index_order)
+        k = volume(stats, red_set)
+        old_vol = volume(stats, stats.index_order)
         if isinstance(stats, NumericStats):
             p_old = stats.estimate_non_fill_values() / old_vol if old_vol > 0 else 0.0
         else:
@@ -99,7 +106,8 @@ class UniformStatsFactory(
         elif is_identity(op.ftype, stats.fill_type) or init is None:
             # Without an init, a fold of fills is the new fill, so an output is
             # fill when all of its inputs are, as for an identity.
-            res_p = 1 - math.pow((1 - p_old), k)
+            # 1 - (1 - p)^k, which rounds to 0 for a small p and a large k.
+            res_p = -math.expm1(k * math.log1p(-p_old)) if p_old < 1 else 1.0
         else:
             res_p = 1.0
 
@@ -135,14 +143,14 @@ class UniformStats(NumericStats):
 
     def estimate_non_fill_values(self, over: Iterable[Field] = ()) -> float:
         # Non-fill values are spread evenly over the slices.
-        slices = self.get_dim_space_size(tuple(set(over) & set(self.index_order)))
+        slices = volume(self, set(over) & set(self.index_order))
         return self.nnz / slices
 
     def get_embedding(self) -> np.ndarray:
         sizes = [float(self.dim_sizes[field]) for field in self.index_order]
-        volume = self.get_dim_space_size(self.index_order)
+        vol = volume(self, self.index_order)
 
-        prob = self.nnz / volume if volume > 0 else 0.0
+        prob = self.nnz / vol if vol > 0 else 0.0
 
         uniform_embedding = sizes + [prob]
 

@@ -852,7 +852,9 @@ def test_compile_julia_protocols(protocol):
 
 
 @pytest.mark.parametrize("dtype", [np.float32, np.int32, np.float64, np.int64])
-@pytest.mark.parametrize("scheduler", ["COMPILE_JULIA", "COMPILE_JULIA_GALLEY"])
+@pytest.mark.parametrize(
+    "scheduler", ["COMPILE_JULIA", "COMPILE_JULIA_GALLEY", "CROWS_NEST"]
+)
 def test_compile_julia_sparse_fill_value_dtypes(dtype, scheduler):
     """Kernel prototypes must carry the fill type of non-default-width dtypes."""
     _requires_julia_backend()

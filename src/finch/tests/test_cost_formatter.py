@@ -30,6 +30,7 @@ from finch.autoschedule.formatter.smart_formatter import (
     LEVEL_OPTIONS,
     CostFormatter,
     format_ftype,
+    reassembles_safely,
 )
 from finch.autoschedule.protocolizer.protocolize import alias_costs, choose_protocols
 from finch.autoschedule.tensor_stats import (
@@ -285,6 +286,24 @@ def test_bytemap_allocates_its_children_densely():
         option.get_storage_features(stats, factory, 0, 1, 8, pos_size, 8, ()),
         [1, 4, 3.5, (2 + 3.5) * pos_size],
     )
+
+
+@pytest.mark.parametrize(
+    "kinds, safe",
+    [
+        (("sparse_bytemap", "sparse_bytemap"), True),
+        (("sparse_bytemap", "dense"), True),
+        (("dense", "sparse_list"), True),
+        (("dense", "sparse_hash"), True),
+        (("sparse_hash", "sparse_bytemap"), True),
+        (("sparse_bytemap", "sparse_hash"), False),
+        (("sparse_bytemap", "sparse_list"), False),
+        (("sparse_bytemap", "dense", "sparse_hash"), False),
+    ],
+)
+def test_levels_which_dont_reassemble_are_refused_under_ones_which_do(kinds, safe):
+    options = {option.kind: option for option in LEVEL_OPTIONS}
+    assert reassembles_safely([options[kind] for kind in kinds]) == safe
 
 
 def test_dense_levels_are_only_followed():
