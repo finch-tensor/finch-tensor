@@ -240,6 +240,7 @@ CC = "clang"
 platforms = ["linux-amd64", "linux-arm64", "macos-arm64", "win-amd64"]
 
 [tool.pixi.feature.mlir.dependencies]
+llvm-openmp = "*"
 pyyaml = "<=6.0.1"
 
 # NOTE: https://github.com/llvm/eudsl/issues/480

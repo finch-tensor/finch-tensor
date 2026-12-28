@@ -5,6 +5,7 @@ import json
 import logging
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Sequence
+from ctypes.util import find_library
 from functools import lru_cache, reduce
 from typing import Any
 
@@ -26,7 +27,7 @@ from finch.algebra import (
     promote_type,
 )
 from finch.algebra.ftypes import FDType
-from finch.finch_assembly import BufferFType
+from finch.finch_assembly import BufferFType, nodes
 from finch.symbolic import CompilerMode, Context, Form, Namespace, ScopedDict
 from finch.util.logging import LOG_BACKEND_MLIR
 
@@ -46,6 +47,21 @@ MLIR_PIPELINE = (
     "convert-cf-to-llvm,"
     "convert-arith-to-llvm,"
     "finalize-memref-to-llvm,"
+    "convert-func-to-llvm,"
+    "reconcile-unrealized-casts)"
+)
+
+MLIR_PARALLEL_PIPELINE = (
+    "builtin.module("
+    "expand-realloc,"
+    "expand-strided-metadata,"
+    "mem2reg,"
+    "convert-scf-to-openmp,"
+    "finalize-memref-to-llvm,"
+    "convert-scf-to-cf,"
+    "convert-openmp-to-llvm,"
+    "convert-cf-to-llvm,"
+    "convert-arith-to-llvm,"
     "convert-func-to-llvm,"
     "reconcile-unrealized-casts)"
 )
@@ -155,7 +171,7 @@ class MLIRLibrary(asm.AssemblyLibrary):
 
 
 @lru_cache(maxsize=10_000)
-def load_mlir_engine(mlir_code: str):
+def load_mlir_engine(mlir_code: str, parallel: bool = False):
     from mlir import ir
     from mlir.execution_engine import ExecutionEngine
     from mlir.passmanager import PassManager
@@ -163,7 +179,8 @@ def load_mlir_engine(mlir_code: str):
     context = ir.Context()
     with context:
         module = ir.Module.parse(mlir_code)
-        pm = PassManager.parse(MLIR_PIPELINE)
+        pipeline = MLIR_PARALLEL_PIPELINE if parallel else MLIR_PIPELINE
+        pm = PassManager.parse(pipeline)
         try:
             pm.run(module.operation)
         except Exception as e:
@@ -172,7 +189,15 @@ def load_mlir_engine(mlir_code: str):
                 f"\nError message: {e}"
             )
             raise
-        engine = ExecutionEngine(module)
+        if parallel:
+            openmp_call = find_library("omp") or find_library("libomp")
+            if openmp_call is None:
+                raise RuntimeError(
+                    "MLIR parallel execution requires the LLVM OpenMP runtime (libomp)."
+                )
+            engine = ExecutionEngine(module, shared_libs=[openmp_call])
+        else:
+            engine = ExecutionEngine(module)
     return context, module, engine
 
 
@@ -238,7 +263,9 @@ class MLIRForm(Form):
                     cls.validate_stmt(func_name, body, defined, depth)
             case asm.Assign(asm.Variable(name, _), _):
                 defined.setdefault(name, depth)
-            case asm.ForLoop(asm.Variable(name, _), _, _, body):
+            case asm.ForLoop(asm.Variable(name, _), _, _, body) | asm.ParallelForLoop(
+                asm.Variable(name, _), _, _, body
+            ):
                 inner = dict(defined)
                 inner[name] = depth + 1
                 cls.validate_stmt(func_name, body, inner, depth + 1)
@@ -290,7 +317,17 @@ class MLIRCompiler(MLIRForm, asm.AssemblyLoader):
             )
         mlir_code = self.ctx(prgm, mode=mode).code
         logger.debug(f"Compiling MLIR code:\n{mlir_code}")
-        context, module, engine = load_mlir_engine(mlir_code)
+        parallel = False
+        pending = [prgm]
+        while pending:
+            match pending.pop():
+                case asm.ParallelForLoop():
+                    parallel = True
+                    break
+                case nodes.AssemblyTree() as node:
+                    pending.extend(node.children)
+
+        context, module, engine = load_mlir_engine(mlir_code, parallel=parallel)
         kernels = {}
         for func in prgm.funcs:
             match func:
@@ -1652,6 +1689,45 @@ class MLIRContext(Context):
 
                 self.exec(
                     f"{feed}scf.for {iv} = {lo} to {hi} step {step} {{\n"
+                    f"{ctx_2.emit()}\n"
+                    f"{feed}}}"
+                )
+                return None
+
+            case asm.ParallelForLoop(asm.Variable(var_n, var_t), start, end, body):
+                lo, hi = self(start), self(end)
+                for bound_t, name in (
+                    (start.result_type, "lo"),
+                    (end.result_type, "hi"),
+                ):
+                    if mlir_type(bound_t) != "index":
+                        cast = self.new_ssa()
+                        old = lo if name == "lo" else hi
+                        self.exec(
+                            f"{feed}{cast} = arith.index_cast {old} "
+                            f": {mlir_type(bound_t)} to index"
+                        )
+                        if name == "lo":
+                            lo = cast
+                        else:
+                            hi = cast
+                step = self.constant(1, "index")
+                iv = self.new_ssa()
+                ctx_2 = self.subblock()
+                if mlir_type(var_t) == "index":
+                    ctx_2.bindings[var_n] = (iv, "index")
+                else:
+                    iv_cast = ctx_2.new_ssa()
+                    ctx_2.exec(
+                        f"{ctx_2.feed}{iv_cast} = arith.index_cast {iv} "
+                        f": index to {mlir_type(var_t)}"
+                    )
+                    ctx_2.bindings[var_n] = (iv_cast, mlir_type(var_t))
+                ctx_2(body)
+                ctx_2.exec(f"{ctx_2.feed}scf.reduce")
+
+                self.exec(
+                    f"{feed}scf.parallel ({iv}) = ({lo}) to ({hi}) step ({step}) {{\n"
                     f"{ctx_2.emit()}\n"
                     f"{feed}}}"
                 )
