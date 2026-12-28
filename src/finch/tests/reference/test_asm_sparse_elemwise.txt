@@ -62,6 +62,7 @@ def main(#A_9#1: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLe
         if lt(q_2, q_stop_2):
             i_stop_2: finch.int64 = load(slot(#_A_10#7_lvl_lvl_idx_slot, np_buf_t(int64)), q_2)
             i_last_2: finch.int64 = load(slot(#_A_10#7_lvl_lvl_idx_slot, np_buf_t(int64)), sub(q_stop_2, 1))
+        i_start: finch.int64 = 0
         if lt(q, q_stop):
             if lt(load(slot(#_A_9#4_lvl_lvl_idx_slot, np_buf_t(int64)), q), 0):
                 lo: finch.int64 = q
@@ -126,7 +127,6 @@ def main(#A_9#1: FiberTensorFType(DenseLevelFType(SparseListLevelFType(ElementLe
             i_stop_2: finch.int64 = load(slot(#_A_10#7_lvl_lvl_idx_slot, np_buf_t(int64)), q_2)
         else:
             i_stop_2: finch.int64 = #_A_10#7_lvl_lvl_dimension
-        i_start: finch.int64 = 0
         while lt(i_start, min(#A_10_dim_1#9, add(1, i_last), add(1, i_last_2))):
             i_end: finch.int64 = min(add(1, min(i_stop, i_stop_2)), #A_10_dim_1#9, add(1, i_last), add(1, i_last_2))
             #i_8#16__pos: finch.int64 = q_2

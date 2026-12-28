@@ -102,6 +102,7 @@ def main(_a_0: builtins.tuple, _b_4: builtins.tuple, _w_8: Numba_BufferizedNDArr
         if (q < q_stop):
             i_stop = __a_1_lvl_lvl_idx_slot_arr[q]
             i_last = __a_1_lvl_lvl_idx_slot_arr[(q_stop - 1)]
+        i_start: int32 = 0
         if (q < q_stop):
             if (__a_1_lvl_lvl_idx_slot_arr[q] < 0):
                 lo: int32 = q
@@ -134,7 +135,6 @@ def main(_a_0: builtins.tuple, _b_4: builtins.tuple, _w_8: Numba_BufferizedNDArr
             i_stop = __a_1_lvl_lvl_idx_slot_arr[q]
         else:
             i_stop = __a_1_lvl_lvl_dimension
-        i_start: int32 = 0
         while (i_start < min(_a_dim_1_3, (i_last + 1))):
             i_end: int32 = min((min(i_stop) + 1), min(_a_dim_1_3, (i_last + 1)))
             _j_16__pos: int32 = q
@@ -150,6 +150,7 @@ def main(_a_0: builtins.tuple, _b_4: builtins.tuple, _w_8: Numba_BufferizedNDArr
                 if (q_2 < q_stop_2):
                     i_stop_2 = __b_5_lvl_lvl_idx_slot_arr[q_2]
                     i_last_2 = __b_5_lvl_lvl_idx_slot_arr[(q_stop_2 - 1)]
+                i_start_2: int32 = 0
                 if (q_2 < q_stop_2):
                     if (__b_5_lvl_lvl_idx_slot_arr[q_2] < 0):
                         lo_2: int32 = q_2
@@ -182,7 +183,6 @@ def main(_a_0: builtins.tuple, _b_4: builtins.tuple, _w_8: Numba_BufferizedNDArr
                     i_stop_2 = __b_5_lvl_lvl_idx_slot_arr[q_2]
                 else:
                     i_stop_2 = __b_5_lvl_lvl_dimension
-                i_start_2: int32 = 0
                 while (i_start_2 < min(_b_dim_1_7, (i_last_2 + 1))):
                     i_end_2: int32 = min((min(i_stop_2) + 1), min(_b_dim_1_7, (i_last_2 + 1)))
                     _k_17__pos: int32 = q_2
