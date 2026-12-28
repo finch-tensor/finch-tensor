@@ -6,6 +6,7 @@ import numpy as np
 
 import finch
 from finch import COMPILE_C, ffuncs
+from finch.interface import lazy
 
 pytestmark = pytest.mark.c_backend
 
@@ -35,8 +36,8 @@ ORDERING = ["less", "less_equal", "greater", "greater_equal", "min", "max"]
 def check(names, *args):
     """Compile the operators into one kernel, and compare them to numpy's."""
     ops = [getattr(ffuncs, name) for name in names]
-    lazy = tuple(finch.elementwise(op, *map(finch.defer, args)) for op in ops)
-    results = finch.compute(lazy, ctx=COMPILE_C)
+    exprs = tuple(finch.elementwise(op, *map(finch.defer, args)) for op in ops)
+    results = finch.compute(exprs, ctx=COMPILE_C)
     for name, op, result in zip(names, ops, results, strict=True):
         with np.errstate(all="ignore"):
             expected = np.array([op(*vals) for vals in zip(*args, strict=True)])
@@ -111,6 +112,14 @@ def test_vector_norm(ord, vals):
     scale = np.max(np.abs(x)) if ord > 0 else 1
     expected = np.linalg.norm(x / scale, ord=ord) * scale
     np.testing.assert_allclose(norm, expected)
+
+
+@pytest.mark.parametrize("vals", [[3, 1, 1, 3], [np.nan, 2, 1], [1, np.nan, 0, 5]])
+def test_argmin_argmax(vals):
+    x = finch.defer(np.array(vals, float))
+    for arg in lazy.argmin(x), lazy.argmax(x):
+        expected = finch.compute(arg, ctx=finch.INTERPRET_NOTATION)
+        assert finch.compute(arg, ctx=COMPILE_C).item() == expected.item()
 
 
 def test_mask_and_fill_tensors():

@@ -734,7 +734,7 @@ def c_extremum_by(ctx: Any, op_type: Any, a: Any, b: Any) -> str:
     key, last = names[0], names[-1]
     return (
         f"(({x}.{key} {cmp} {y}.{key} || "
-        f"({x}.{key} == {y}.{key} && {x}.{last} {cmp}= {y}.{last})) ? {x} : {y})"
+        f"(!({y}.{key} {cmp} {x}.{key}) && {x}.{last} {cmp}= {y}.{last})) ? {x} : {y})"
     )
 
 
