@@ -14,7 +14,10 @@ import finch
 import finch.finch_assembly as asm
 from finch import (
     DenseLevelFType,
+    ElementLevel,
+    FiberTensor,
     FiberTensorFType,
+    SparseListLevel,
     SparseListLevelFType,
     dense,
     element,
@@ -52,6 +55,7 @@ from finch.codegen.numba_codegen import (
     serialize_to_numba,
 )
 from finch.compile import CompilerMode
+from finch.symbolic.gensym import _sg
 
 from .conftest import finch_assert_equal
 from .utils import mlir_backend
@@ -638,6 +642,48 @@ def test_dot_product_regression(compiler, extension, buffer, file_regression):
     )
 
     file_regression.check(str(compiler(prgm)), extension=extension)
+
+
+@pytest.mark.c_backend
+@pytest.mark.usefixtures("c_compiler")
+def test_sparse_dot_product_regression(file_regression, caplog):
+    _sg.counter = 0
+
+    dtype = np.float64
+    elem_ftype = element(dtype(0), ftype(dtype), ftype(np.intp), NumpyBufferFType)
+
+    def sparse_vector(arr):
+        (nz,) = np.nonzero(arr)
+        return FiberTensor(
+            SparseListLevel(
+                ElementLevel(elem_ftype, NumpyBuffer(arr[nz])),
+                np.intp(len(arr)),
+                NumpyBuffer(np.array([0, len(nz)], dtype=np.intp)),
+                NumpyBuffer(nz.astype(np.intp)),
+            )
+        )
+
+    a = np.array([1, 0, 2, 0, 3, 0, 0, 4], dtype=dtype)
+    b = np.array([0, 5, 6, 0, 7, 8, 0, 0], dtype=dtype)
+
+    with caplog.at_level(logging.DEBUG, logger="finch.codegen.c_codegen.c"):
+        result = finch.compute(
+            finch.sum(
+                finch.multiply(
+                    finch.defer(sparse_vector(a)), finch.defer(sparse_vector(b))
+                )
+            )
+        )
+
+    finch_assert_equal(result, np.dot(a, b))
+    kernels = [
+        record.message.removeprefix("Compiling C code:\n")
+        for record in caplog.records
+        if record.name == "finch.codegen.c_codegen.c"
+        and record.message.startswith("Compiling C code:\n")
+    ]
+    assert len(kernels) == 1
+    file_regression.check(kernels[0], extension=".c")
 
 
 @pytest.mark.parametrize(
