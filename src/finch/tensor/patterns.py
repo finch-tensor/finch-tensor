@@ -317,7 +317,7 @@ class FillTensor(OverrideTensor):
         return self._fill.value
 
     def to_numpy(self):
-        return np.full(self.shape, self.fill_value, np_dtype(self.element_type))
+        raise NotImplementedError(f"{type(self).__name__} does not support to_numpy.")
 
     def to_scipy(self):
         raise NotImplementedError(f"{type(self).__name__} does not support to_scipy.")
@@ -389,10 +389,7 @@ class IndexTensor(OverrideTensor):
         return self.fill_value
 
     def to_numpy(self):
-        if self.ndim == 0:
-            return np.asarray(self.fill_value)
-        size = _shape_size(self.shape)
-        return np.arange(size, dtype=np_dtype(self.element_type)).reshape(self.shape)
+        raise NotImplementedError(f"{type(self).__name__} does not support to_numpy.")
 
     def to_scipy(self):
         raise NotImplementedError(f"{type(self).__name__} does not support to_scipy.")
@@ -595,9 +592,7 @@ class PatternTensor(OverrideTensor):
         raise ValueError("Cannot convert non-scalar tensor to Python scalar.")
 
     def to_numpy(self):
-        contains = np.vectorize(self.contains, otypes=[np.bool_])
-        mask = contains(*np.indices(self.shape))
-        return np.where(mask, self._pattern_value, self.fill_value)
+        raise NotImplementedError(f"{type(self).__name__} does not support to_numpy.")
 
     def to_scipy(self):
         raise NotImplementedError(f"{type(self).__name__} does not support to_scipy.")

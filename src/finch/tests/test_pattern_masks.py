@@ -211,12 +211,7 @@ def test_interface(op, np_op, sparse, ctx):
             pytest.param(
                 COMPILE_C,
                 name,
-                marks=[
-                    pytest.mark.c_backend,
-                    pytest.mark.xfail(
-                        reason="C lacks minby and maxby", raises=TypeError
-                    ),
-                ],
+                marks=pytest.mark.c_backend,
                 id=f"c-{name}",
             )
             for name in ("argmin", "argmax")
