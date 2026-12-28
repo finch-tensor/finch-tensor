@@ -1,3 +1,5 @@
+import sys
+
 import pytest
 
 import numpy as np
@@ -7,10 +9,14 @@ from finch import COMPILE_C, ffuncs
 
 pytestmark = pytest.mark.c_backend
 
+xfail_msvc = pytest.mark.xfail(
+    sys.platform == "win32", reason="MSVC doesn't support `_Complex`"
+)
+
 FLOATS = [0.0, 1.0, -1.5, 2.5, 0.3, np.nan, np.inf, -np.inf]
 INTS = [0, 1, -1, 2, -7, 5, 100]
 
-ARITHMETIC = ["abs", "neg", "pos", "square", "reciprocal", "sign"]
+ARITHMETIC = ["abs", "neg", "pos", "square", "sign"]
 MATH = [
     *("sin", "cos", "tan", "sinh", "cosh", "tanh", "exp", "expm1", "sqrt"),
     *("asin", "acos", "atan", "asinh", "acosh", "atanh"),
@@ -47,7 +53,15 @@ def pairs(vals):
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
 def test_float_operators(dtype):
     vals = np.array(FLOATS, dtype)
-    unary = [*ARITHMETIC, *MATH, *ROUNDING, *PREDICATES, *COMPLEX, "signbit"]
+    unary = [
+        *ARITHMETIC,
+        "reciprocal",
+        *MATH,
+        *ROUNDING,
+        *PREDICATES,
+        *COMPLEX,
+        "signbit",
+    ]
     check(unary, vals)
     check([*DIVISION, *FLOAT_BINARY, *LOGICAL, *ORDERING], *pairs(vals))
 
@@ -57,6 +71,8 @@ def test_int_operators(dtype):
     vals = np.abs(INTS) if np.issubdtype(dtype, np.unsignedinteger) else INTS
     vals = np.array(vals, dtype)
     check([*ARITHMETIC, *ROUNDING, *PREDICATES, *COMPLEX, "invert"], vals)
+    # The reciprocal of an integer zero depends on the platform.
+    check(["reciprocal"], vals[1:])
     x, y = pairs(vals)
     check([*DIVISION, *LOGICAL, *ORDERING], x, y)
     check(["pow"], x, np.maximum(y, 0))
@@ -73,6 +89,7 @@ def test_bool_operators():
     check([*LOGICAL, *ORDERING, "and_", "or_", "xor"], *pairs(vals))
 
 
+@xfail_msvc
 @pytest.mark.parametrize("dtype", [np.complex64, np.complex128])
 def test_complex_operators(dtype):
     vals = np.array([0, 1 + 2j, -3.5 + 0.5j, -1j, 2], dtype)
@@ -104,7 +121,10 @@ def test_mask_and_fill_tensors():
         np.testing.assert_array_equal(finch.clip(x, max=5).to_numpy(), x.clip(max=5))
 
 
-@pytest.mark.parametrize("fill", [np.nan, np.inf, -np.inf, complex(1, np.inf)])
+@pytest.mark.parametrize(
+    "fill",
+    [np.nan, np.inf, -np.inf, pytest.param(complex(1, np.inf), marks=xfail_msvc)],
+)
 def test_special_literals(fill):
     x = finch.compute(finch.defer(finch.full((2,), fill)), ctx=COMPILE_C)
     total = finch.compute(finch.defer(x) + fill, ctx=COMPILE_C)
