@@ -119,7 +119,7 @@ def create_shared_lib(filename: str, c_code: str, cc: str, cflags: Iterable[str]
             str(shared_lib_path),
             str(c_file_path),
         ]
-        if not Path(cc).exists():
+        if cc is None or not Path(cc).exists():
             raise FileNotFoundError(
                 f"Compiler '{cc}' not found. Ensure it is installed and in your PATH."
             )
