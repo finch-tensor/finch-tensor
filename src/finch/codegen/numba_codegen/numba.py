@@ -794,6 +794,10 @@ class NumbaContext(Context):
                         if np.isnan(value):
                             return "numpy.nan"
                         return "numpy.inf" if value > 0 else "-numpy.inf"
+                    case np.uint64():
+                        # Numba types a bare literal as an int64, which would make
+                        # its shifts and comparisons with a uint64 signed.
+                        return f"numpy.uint64({value})"
                     case _:
                         return str(value)
             case asm.Variable(name, _) | asm.Slot(name, _):

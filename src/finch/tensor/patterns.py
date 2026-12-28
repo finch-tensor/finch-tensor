@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import builtins
+import math
 import operator
 from abc import abstractmethod
 from copy import copy
@@ -29,6 +30,7 @@ from finch.algebra import (
 )
 from finch.compile import looplets as lplt
 from finch.compile.lower import FinchTensorFType
+from finch.finch_assembly import parse_assembly
 
 from .level import LevelFType
 from .override_tensor import OverrideTensor
@@ -57,7 +59,7 @@ def _call(op, *args) -> ntn.Call:
 
 def _lower_flat_index(idxs, shape):
     """The expression of the row-major position of `idxs`."""
-    flat = 0
+    flat = ntn.L(np.intp(0))
     for idx, dim in zip(idxs, shape, strict=True):
         flat = _call(ffuncs.add, _call(ffuncs.mul, flat, dim), idx)
     return flat
@@ -623,7 +625,36 @@ class PatternTensor(OverrideTensor):
         )
 
 
+class ReshapeMaskTensorFType(PatternTensorFType):
+    def unfurl_pattern(
+        self, ctx, ext, inside, outside, idxs, shape, *, old_shape, new_shape
+    ):
+        # The old indices are looked up, and then each new index is known.
+        old_ndim = len(old_shape)
+        if len(idxs) < old_ndim:
+            return inside
+        r = len(idxs) - old_ndim
+        # An empty mask has empty loops, so its strides only have to be nonzero.
+        stride = max(_shape_size(new_shape[r + 1 :]), 1)
+        idx = _lower_flat_index(idxs[:old_ndim], old_shape)
+        if r > 0:
+            idx = _call(
+                ffuncs.sub,
+                idx,
+                _call(
+                    ffuncs.mul,
+                    _lower_flat_index(idxs[old_ndim:], new_shape[:r]),
+                    stride * new_shape[r],
+                ),
+            )
+        if stride > 1:
+            idx = _call(ffuncs.floordiv, idx, stride)
+        return _interval(inside, outside, idx, _call(ffuncs.add, idx, 1))
+
+
 class ReshapeMaskTensor(PatternTensor):
+    _ftype = ReshapeMaskTensorFType
+
     def __init__(self, shape, new_shape=None, *, old_shape=None, dtype=None):
         if old_shape is None:
             if new_shape is None:
@@ -801,7 +832,14 @@ class EyeTensor(PatternTensor):
         return self
 
 
+class UpperTriangleTensorFType(PatternTensorFType):
+    def bounds(self, idxs, shape, *, k):
+        return _call(ffuncs.add, idxs[0], k), None
+
+
 class UpperTriangleTensor(PatternTensor):
+    _ftype = UpperTriangleTensorFType
+
     def __init__(self, shape, *, k: int = 0, dtype=None):
         self._k = k
         super().__init__(shape, dtype=dtype, k=self._k)
@@ -814,7 +852,14 @@ class UpperTriangleTensor(PatternTensor):
         return j - i >= self._k
 
 
+class LowerTriangleTensorFType(PatternTensorFType):
+    def bounds(self, idxs, shape, *, k):
+        return None, _call(ffuncs.add, idxs[0], k + 1)
+
+
 class LowerTriangleTensor(PatternTensor):
+    _ftype = LowerTriangleTensorFType
+
     def __init__(self, shape, *, k: int = 0, dtype=None):
         self._k = k
         super().__init__(shape, dtype=dtype, k=self._k)
@@ -827,7 +872,15 @@ class LowerTriangleTensor(PatternTensor):
         return j - i <= self._k
 
 
+class PairSumTensorFType(PatternTensorFType):
+    def bounds(self, idxs, shape):
+        start = _call(ffuncs.mul, idxs[0], 2)
+        return start, _call(ffuncs.add, start, 2)
+
+
 class PairSumTensor(PatternTensor):
+    _ftype = PairSumTensorFType
+
     def __init__(self, shape, *, dtype=None):
         super().__init__(shape, dtype=dtype)
 
@@ -839,7 +892,15 @@ class PairSumTensor(PatternTensor):
         return j == i * 2 or j == i * 2 + 1
 
 
+class PairCarryTensorFType(PatternTensorFType):
+    def bounds(self, idxs, shape):
+        pair = _call(ffuncs.floordiv, _call(ffuncs.sub, idxs[0], 1), 2)
+        return pair, _call(ffuncs.add, pair, 1)
+
+
 class PairCarryTensor(PatternTensor):
+    _ftype = PairCarryTensorFType
+
     def __init__(self, shape, *, dtype=None):
         super().__init__(shape, dtype=dtype)
 
@@ -851,7 +912,15 @@ class PairCarryTensor(PatternTensor):
         return i > 0 and j == (i - 1) // 2
 
 
+class ReverseTensorFType(PatternTensorFType):
+    def bounds(self, idxs, shape):
+        stop = _call(ffuncs.sub, shape[1], idxs[0])
+        return _call(ffuncs.sub, stop, 1), stop
+
+
 class ReverseTensor(PatternTensor):
+    _ftype = ReverseTensorFType
+
     def __init__(self, shape, *, dtype=None):
         super().__init__(shape, dtype=dtype)
 
@@ -859,7 +928,17 @@ class ReverseTensor(PatternTensor):
         return j == self.shape[1] - i - 1
 
 
+class RollTensorFType(PatternTensorFType):
+    def bounds(self, idxs, shape, *, k):
+        # Clamp the axis size, as an empty axis still evaluates its bounds.
+        axis_size = _call(ffuncs.max, shape[1], 1)
+        start = _call(ffuncs.mod, _call(ffuncs.sub, idxs[0], k), axis_size)
+        return start, _call(ffuncs.add, start, 1)
+
+
 class RollTensor(PatternTensor):
+    _ftype = RollTensorFType
+
     def __init__(self, shape, *, k: int = 0, dtype=None):
         self._k = k
         super().__init__(shape, dtype=dtype, k=self._k)
@@ -869,6 +948,13 @@ class RollTensor(PatternTensor):
         return axis_size > 0 and j == (i - self._k) % axis_size
 
 
+class RepeatTensorFType(PatternTensorFType):
+    def bounds(self, idxs, shape, *, k):
+        k = max(k, 0)
+        start = _call(ffuncs.mul, idxs[0], k)
+        return start, _call(ffuncs.add, start, k)
+
+
 class RepeatTensor(PatternTensor):
     """Map each of ``n`` indices to ``k`` repeated indices.
 
@@ -876,6 +962,8 @@ class RepeatTensor(PatternTensor):
     so that the efficient row-major traversal visits each index and then its
     repeats. For ``k <= 0``, all entries are false.
     """
+
+    _ftype = RepeatTensorFType
 
     def __init__(self, shape, *, k: int = 0, dtype=None):
         self._k = k
@@ -889,6 +977,12 @@ class RepeatTensor(PatternTensor):
         return self._k > 0 and i == j // self._k
 
 
+class ChunkMaskTensorFType(PatternTensorFType):
+    def bounds(self, idxs, shape, *, b):
+        start = _call(ffuncs.mul, idxs[0], b)
+        return start, _call(ffuncs.add, start, b)
+
+
 class ChunkMaskTensor(PatternTensor):
     """Map ``n`` indices to chunks of size ``b``.
 
@@ -896,6 +990,8 @@ class ChunkMaskTensor(PatternTensor):
     ``j``, so that the efficient row-major traversal visits each chunk and then
     its indices. The last chunk may be shorter.
     """
+
+    _ftype = ChunkMaskTensorFType
 
     def __init__(self, shape, *, b: int, dtype=None):
         self._b = operator.index(b)
@@ -919,6 +1015,15 @@ class ChunkMaskTensor(PatternTensor):
         return j == i // self._b
 
 
+class SplitMaskTensorFType(PatternTensorFType):
+    def bounds(self, idxs, shape):
+        p, n = shape
+        return tuple(
+            _call(ffuncs.floordiv, _call(ffuncs.mul, n, j), p)
+            for j in (idxs[0], _call(ffuncs.add, idxs[0], 1))
+        )
+
+
 class SplitMaskTensor(PatternTensor):
     """Partition ``n`` indices into ``p`` contiguous regions of nearly equal size.
 
@@ -926,6 +1031,8 @@ class SplitMaskTensor(PatternTensor):
     so that the efficient row-major traversal visits each region and then its
     indices.
     """
+
+    _ftype = SplitMaskTensorFType
 
     def __init__(self, shape, *, dtype=None):
         super().__init__(
@@ -959,6 +1066,56 @@ def _randommask_uniform(h: int) -> float:
     return (h >> 11) * 2.0**-53
 
 
+def _lower_randommask_mix(x: asm.Variable, val: asm.AssemblyExpression) -> asm.Block:
+    """Assign `_randommask_mix(val)` to `x`."""
+    xor = asm.Literal(ffuncs.xor)
+    return parse_assembly(
+        """finch
+        x = val
+        x = x + 11400714819323198485
+        x = mul(xor(x, x >> 30), 13787848793156543929)
+        x = mul(xor(x, x >> 27), 10723151780598845931)
+        x = xor(x, x >> 31)
+        """,
+        {"x": x, "val": val, "xor": xor},
+        position_type=np.uint64,
+    )
+
+
+class RandomMaskTensorFType(PatternTensorFType):
+    def unfurl_pattern(self, ctx, ext, inside, outside, idxs, shape, *, p, seed):
+        if len(idxs) < len(shape) - 1:
+            return inside
+        uint64 = ftype(np.uint64)
+        row = asm.Variable(ctx.freshen("row_state"), uint64)
+        state = asm.Variable(ctx.freshen("state"), uint64)
+
+        def mix(ctx, x, prev, idx):
+            coord = ctx.ctx(_call(ffuncs.astype(uint64), _call(ffuncs.add, idx, 1)))
+            mixed = asm.Call(asm.Literal(ffuncs.xor), (prev, coord))
+            return _lower_randommask_mix(x, mixed).bodies
+
+        def mix_row(ctx, idx):
+            init = asm.Assign(row, asm.Literal(np.uint64(_randommask_mix(seed))))
+            mixes = (stmt for i in idxs for stmt in mix(ctx, row, row, i))
+            return asm.Block((init, *mixes))
+
+        def lookup(ctx, idx):
+            for stmt in mix(ctx, state, row, idx):
+                ctx.exec(stmt)
+            # The uniform value of an integer is below p if the integer is below
+            # the scaled p, which is exact.
+            bits = asm.Call(
+                asm.Literal(ffuncs.rshift), (state, asm.Literal(np.uint64(11)))
+            )
+            bound = asm.Literal(np.uint64(math.ceil(p * 2.0**53)))
+            return lplt.Switch(
+                asm.Call(asm.Literal(ffuncs.lt), (bits, bound)), inside, outside
+            )
+
+        return lplt.Thunk(preamble=mix_row, body=lambda ctx, ext: lplt.Lookup(lookup))
+
+
 class RandomMaskTensor(PatternTensor):
     """A reproducible random mask with true probability ``p`` and no stored entries.
 
@@ -972,6 +1129,8 @@ class RandomMaskTensor(PatternTensor):
     are reversed like other tensors. Scalar masks use the seed directly.
     The high 53 bits give a value in ``[0, 1)`` that is compared with ``p``.
     """
+
+    _ftype = RandomMaskTensorFType
 
     def __init__(
         self,
@@ -1025,7 +1184,54 @@ class RandomMaskTensor(PatternTensor):
         return self[()].item()
 
 
+def _lower_merge_sort_is_left(i, n, p, k) -> ntn.Call:
+    """The expression of `_is_left`, which is false for a negative `i`."""
+    offset = k % p
+    partner = _call(ffuncs.add, i, k)
+    phase = _call(ffuncs.mod, _call(ffuncs.sub, i, offset), 2 * k)
+    blocks = (_call(ffuncs.floordiv, x, 2 * p) for x in (i, partner))
+    return ntn.Call(
+        ntn.L(ffuncs.and_),
+        (
+            _call(ffuncs.lt, partner, n),
+            _call(ffuncs.ge, i, offset),
+            _call(ffuncs.lt, phase, k),
+            _call(ffuncs.eq, *blocks),
+        ),
+    )
+
+
+class OddEvenMergeSortPartnerMaskTensorFType(PatternTensorFType):
+    def unfurl_pattern(self, ctx, ext, inside, outside, idxs, shape, *, p, k):
+        if not idxs:
+            return inside
+        i, n = idxs[0], shape[1]
+        intp = ftype(np.intp)
+        partner = asm.Variable(ctx.freshen("partner"), intp)
+        left, right = _call(ffuncs.add, i, k), _call(ffuncs.sub, i, k)
+
+        def find_partner(ctx, idx):
+            return asm.Block(
+                (
+                    asm.Assign(partner, ctx.ctx(_call(ffuncs.astype(intp), i))),
+                    *(
+                        asm.If(
+                            ctx.ctx(_lower_merge_sort_is_left(start, n, p, k)),
+                            asm.Block((asm.Assign(partner, ctx.ctx(other)),)),
+                        )
+                        for start, other in ((i, left), (right, right))
+                    ),
+                )
+            )
+
+        start = ntn.Value(partner, partner.result_type)
+        interval = _interval(inside, outside, start, _call(ffuncs.add, start, 1))
+        return lplt.Thunk(preamble=find_partner, body=lambda ctx, ext: interval)
+
+
 class OddEvenMergeSortPartnerMaskTensor(PatternTensor):
+    _ftype = OddEvenMergeSortPartnerMaskTensorFType
+
     def __init__(self, shape, *, p: int, k: int, dtype=None):
         self._p = p
         self._k = k
@@ -1061,7 +1267,18 @@ class OddEvenMergeSortPartnerMaskTensor(PatternTensor):
         return j == self._partner_index(i)
 
 
+class OddEvenMergeSortLowerMaskTensorFType(PatternTensorFType):
+    def unfurl_pattern(self, ctx, ext, inside, outside, idxs, shape, *, p, k):
+        def lookup(ctx, idx):
+            is_left = _lower_merge_sort_is_left(idx, shape[0], p, k)
+            return lplt.Switch(ctx.ctx(is_left), inside, outside)
+
+        return lplt.Lookup(lookup)
+
+
 class OddEvenMergeSortLowerMaskTensor(PatternTensor):
+    _ftype = OddEvenMergeSortLowerMaskTensorFType
+
     def __init__(self, shape, *, p: int, k: int, dtype=None):
         self._p = p
         self._k = k
@@ -1090,7 +1307,14 @@ class OddEvenMergeSortLowerMaskTensor(PatternTensor):
         return self._is_left(i)
 
 
+class OneHotMaskTensorFType(PatternTensorFType):
+    def bounds(self, idxs, shape, *, index):
+        return ntn.L(np.intp(index)), ntn.L(np.intp(index + 1))
+
+
 class OneHotMaskTensor(PatternTensor):
+    _ftype = OneHotMaskTensorFType
+
     def __init__(self, shape, *, index: int, dtype=None):
         self._index = operator.index(index)
         super().__init__(
@@ -1107,7 +1331,30 @@ class OneHotMaskTensor(PatternTensor):
         return i == self._index
 
 
+class ParityMaskTensorFType(PatternTensorFType):
+    def unfurl_pattern(self, ctx, ext, inside, outside, idxs, shape, *, parity):
+        if parity not in (0, 1):
+            return outside
+        i = asm.Variable(ctx.freshen("i_parity"), ftype(np.intp))
+        i_next = ntn.Value(i, i.result_type)
+
+        def seek(ctx, ext):
+            start = ext.get_start()
+            offset = _call(ffuncs.mod, _call(ffuncs.sub, parity, start), 2)
+            return asm.Assign(i, ctx.ctx(_call(ffuncs.add, start, offset)))
+
+        return lplt.Stepper(
+            seek=seek,
+            preamble=lambda ctx: asm.Block(()),
+            stop=lambda ctx: i_next,
+            chunk=_interval(inside, outside, i_next),
+            next=lambda ctx: asm.Assign(i, ctx.ctx(_call(ffuncs.add, i_next, 2))),
+        )
+
+
 class ParityMaskTensor(PatternTensor):
+    _ftype = ParityMaskTensorFType
+
     def __init__(self, shape, *, parity: int = 0, dtype=None):
         self._parity = parity
         super().__init__(
