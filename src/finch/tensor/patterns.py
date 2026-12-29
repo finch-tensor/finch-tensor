@@ -25,7 +25,6 @@ from finch.algebra import (
     ffuncs,
     ftype,
     is_dynamic,
-    np_dtype,
     resolve_fill,
 )
 from finch.compile import looplets as lplt
@@ -70,24 +69,16 @@ def _interval(inside, outside, start=None, stop=None) -> lplt.Looplet:
     if stop is not None:
         looplet = lplt.Sequence(
             head=lambda ctx, idx: inside,
-            split=lambda ctx, ext: _narrow(stop, ext.get_end().result_type),
+            split=lambda ctx, ext: stop,
             tail=lambda ctx, idx: outside,
         )
     if start is None:
         return looplet
     return lplt.Sequence(
         head=lambda ctx, idx: outside,
-        split=lambda ctx, ext: _narrow(start, ext.get_end().result_type),
+        split=lambda ctx, ext: start,
         tail=lambda ctx, idx: looplet,
     )
-
-
-def _narrow(x, type_) -> ntn.NotationExpression:
-    """Cast the index `x` to the type of an extent, saturating if it is narrower."""
-    info = np.iinfo(np_dtype(type_))
-    if info.bits < np.iinfo(np.intp).bits:
-        x = _call(ffuncs.min, _call(ffuncs.max, x, info.min), info.max)
-    return _call(ffuncs.astype(type_), x)
 
 
 class ImplicitTensorFType(FinchTensorFType, MutableStructFType):

@@ -104,13 +104,13 @@ def main(_a_0: builtins.tuple, _b_4: builtins.tuple, _w_8: Numba_BufferizedNDArr
             i_last = __a_1_lvl_lvl_idx_slot_arr[(q_stop - 1)]
         if (0 < min(_a_dim_1_3, (i_last + 1))):
             if (q < q_stop):
-                if (__a_1_lvl_lvl_idx_slot_arr[q] < 0):
+                if (__a_1_lvl_lvl_idx_slot_arr[q] < numpy.int32(0)):
                     lo: int32 = q
                     d: int32 = 1
                     hi: int32 = (q + d)
                     go: bool = (hi < q_stop)
                     while go:
-                        if (__a_1_lvl_lvl_idx_slot_arr[hi] < 0):
+                        if (__a_1_lvl_lvl_idx_slot_arr[hi] < numpy.int32(0)):
                             lo = hi
                             d = (d + d)
                             hi = (hi + d)
@@ -124,7 +124,7 @@ def main(_a_0: builtins.tuple, _b_4: builtins.tuple, _w_8: Numba_BufferizedNDArr
                         m = (hi - lo)
                         m = (m >> 1)
                         m = (lo + m)
-                        if (__a_1_lvl_lvl_idx_slot_arr[m] < 0):
+                        if (__a_1_lvl_lvl_idx_slot_arr[m] < numpy.int32(0)):
                             lo = m
                         else:
                             hi = m
@@ -135,16 +135,16 @@ def main(_a_0: builtins.tuple, _b_4: builtins.tuple, _w_8: Numba_BufferizedNDArr
                 i_stop = __a_1_lvl_lvl_idx_slot_arr[q]
             else:
                 i_stop = __a_1_lvl_lvl_dimension
-            i_start: int32 = 0
-            while (i_start < min(_a_dim_1_3, (i_last + 1))):
-                i_end: int32 = min((min(i_stop) + 1), min(_a_dim_1_3, (i_last + 1)))
+            i_start: int32 = numpy.int32(0)
+            while (i_start < numpy.int32(min(_a_dim_1_3, (i_last + 1)))):
+                i_end: int32 = min((min(i_stop) + 1), numpy.int32(min(_a_dim_1_3, (i_last + 1))))
                 _j_16__pos: int32 = q
                 if (i_start < min(i_end, i_stop)):
-                    for _j_16 in range(i_start, min(i_end, i_stop)):
+                    for _j_16 in range(numpy.int32(i_start), numpy.int32(min(i_end, i_stop))):
                         for _k_17 in range(0, _b_dim_1_7):
                             pass
                 if (max(i_start, i_stop) < i_end):
-                    for _j_16 in range(max(i_start, i_stop), i_end):
+                    for _j_16 in range(numpy.int32(max(i_start, i_stop)), numpy.int32(i_end)):
                         _j_16__pos_2: int32 = ((0 * __b_5_lvl_dimension) + _j_16)
                         q_2: int32 = __b_5_lvl_lvl_ptr_slot_arr[_j_16__pos_2]
                         q_stop_2: int32 = __b_5_lvl_lvl_ptr_slot_arr[(_j_16__pos_2 + 1)]
@@ -155,13 +155,13 @@ def main(_a_0: builtins.tuple, _b_4: builtins.tuple, _w_8: Numba_BufferizedNDArr
                             i_last_2 = __b_5_lvl_lvl_idx_slot_arr[(q_stop_2 - 1)]
                         if (0 < min(_b_dim_1_7, (i_last_2 + 1))):
                             if (q_2 < q_stop_2):
-                                if (__b_5_lvl_lvl_idx_slot_arr[q_2] < 0):
+                                if (__b_5_lvl_lvl_idx_slot_arr[q_2] < numpy.int32(0)):
                                     lo_2: int32 = q_2
                                     d_2: int32 = 1
                                     hi_2: int32 = (q_2 + d_2)
                                     go_2: bool = (hi_2 < q_stop_2)
                                     while go_2:
-                                        if (__b_5_lvl_lvl_idx_slot_arr[hi_2] < 0):
+                                        if (__b_5_lvl_lvl_idx_slot_arr[hi_2] < numpy.int32(0)):
                                             lo_2 = hi_2
                                             d_2 = (d_2 + d_2)
                                             hi_2 = (hi_2 + d_2)
@@ -175,7 +175,7 @@ def main(_a_0: builtins.tuple, _b_4: builtins.tuple, _w_8: Numba_BufferizedNDArr
                                         m_2 = (hi_2 - lo_2)
                                         m_2 = (m_2 >> 1)
                                         m_2 = (lo_2 + m_2)
-                                        if (__b_5_lvl_lvl_idx_slot_arr[m_2] < 0):
+                                        if (__b_5_lvl_lvl_idx_slot_arr[m_2] < numpy.int32(0)):
                                             lo_2 = m_2
                                         else:
                                             hi_2 = m_2
@@ -186,15 +186,15 @@ def main(_a_0: builtins.tuple, _b_4: builtins.tuple, _w_8: Numba_BufferizedNDArr
                                 i_stop_2 = __b_5_lvl_lvl_idx_slot_arr[q_2]
                             else:
                                 i_stop_2 = __b_5_lvl_lvl_dimension
-                            i_start_2: int32 = 0
-                            while (i_start_2 < min(_b_dim_1_7, (i_last_2 + 1))):
-                                i_end_2: int32 = min((min(i_stop_2) + 1), min(_b_dim_1_7, (i_last_2 + 1)))
+                            i_start_2: int32 = numpy.int32(0)
+                            while (i_start_2 < numpy.int32(min(_b_dim_1_7, (i_last_2 + 1)))):
+                                i_end_2: int32 = min((min(i_stop_2) + 1), numpy.int32(min(_b_dim_1_7, (i_last_2 + 1))))
                                 _k_17__pos: int32 = q_2
                                 if (i_start_2 < min(i_end_2, i_stop_2)):
-                                    for _k_17 in range(i_start_2, min(i_end_2, i_stop_2)):
+                                    for _k_17 in range(numpy.int32(i_start_2), numpy.int32(min(i_end_2, i_stop_2))):
                                         pass
                                 if (max(i_start_2, i_stop_2) < i_end_2):
-                                    for _k_17 in range(max(i_start_2, i_stop_2), i_end_2):
+                                    for _k_17 in range(numpy.int32(max(i_start_2, i_stop_2)), numpy.int32(i_end_2)):
                                         _k_17__pos_2: int64 = (0 + (__w_9_strides_element_0 * _k_17))
                                         __w_9_val_slot_arr[_k_17__pos_2] = (__w_9_val_slot_arr[_k_17__pos_2] + (__a_1_lvl_lvl_lvl_val_slot_arr[numpy.int64(_j_16__pos)] * __b_5_lvl_lvl_lvl_val_slot_arr[numpy.int64(_k_17__pos)]))
                                 if ((i_stop_2 + 1) == i_end_2):
@@ -205,7 +205,7 @@ def main(_a_0: builtins.tuple, _b_4: builtins.tuple, _w_8: Numba_BufferizedNDArr
                                         i_stop_2 = __b_5_lvl_lvl_dimension
                                 i_start_2 = i_end_2
                         if (max(0, (i_last_2 + 1)) < _b_dim_1_7):
-                            for _k_17 in range(max(0, (i_last_2 + 1)), _b_dim_1_7):
+                            for _k_17 in range(numpy.int32(max(0, (i_last_2 + 1))), numpy.int32(_b_dim_1_7)):
                                 pass
                 if ((i_stop + 1) == i_end):
                     q = (q + 1)
@@ -215,7 +215,7 @@ def main(_a_0: builtins.tuple, _b_4: builtins.tuple, _w_8: Numba_BufferizedNDArr
                         i_stop = __a_1_lvl_lvl_dimension
                 i_start = i_end
         if (max(0, (i_last + 1)) < _a_dim_1_3):
-            for _j_16 in range(max(0, (i_last + 1)), _a_dim_1_3):
+            for _j_16 in range(numpy.int32(max(0, (i_last + 1))), numpy.int32(_a_dim_1_3)):
                 for _k_17 in range(0, _b_dim_1_7):
                     pass
         qos: int32 = __c_12_lvl_lvl_qos_fill

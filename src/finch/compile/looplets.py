@@ -292,6 +292,9 @@ class SequencePass(LoopletPass):
                         ntn.Looplet(parts[id(tns)], type_), mode, (j, *idxs)
                     )
 
+        def cast(bound):
+            return ntn.Call(ntn.L(ffuncs.astype(idx.result_type)), (bound,))
+
         variations = self.get_sequence_variations(ctx, found_seqs, [], [], ext)
         blocks = []
 
@@ -300,12 +303,14 @@ class SequencePass(LoopletPass):
             sub_body = PostWalk(
                 partial(sequence_node, heads=heads, tails=tails, parts={})
             )(body)
-            subext = SymbolicExtent(subext_start, subext_end)
-            sub_ctx = ctx.scope()
-            sub_ctx(subext, self.looplet_simplify(sub_body))
             # Splits that are out of order leave an empty extent. This can cause issues
             # later due to seeks, so we skip those extents.
             nonempty = ctx.ctx(ntn.Call(ntn.L(ffuncs.lt), (subext_start, subext_end)))
+            # A split may be wider than the index, but a nonempty extent lies within
+            # the loop, so its bounds fit.
+            subext = SymbolicExtent(cast(subext_start), cast(subext_end))
+            sub_ctx = ctx.scope()
+            sub_ctx(subext, self.looplet_simplify(sub_body))
             blocks.append(asm.If(nonempty, asm.Block(sub_ctx.emit())))
 
         ctx.exec(asm.Block(tuple(blocks)))

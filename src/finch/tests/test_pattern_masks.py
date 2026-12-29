@@ -7,7 +7,7 @@ import scipy.sparse as sps
 
 import finch
 from finch.algebra import DynamicFill
-from finch.autoschedule import COMPILE_C, COMPILE_NUMBA
+from finch.autoschedule import COMPILE_C, COMPILE_NUMBA, INTERPRET_ASSEMBLY
 from finch.tensor import EyeTensor, FillTensor, IndexTensor
 
 COMPILERS = [
@@ -51,7 +51,9 @@ def test_fill_and_index(tensor, ctx):
     assert tensor.ftype == tensor_t
 
 
-@pytest.mark.parametrize("ctx", COMPILERS)
+@pytest.mark.parametrize(
+    "ctx", [*COMPILERS, pytest.param(INTERPRET_ASSEMBLY, id="interpreter")]
+)
 @pytest.mark.parametrize("index_type", [np.int32, np.int64])
 @pytest.mark.parametrize(
     "masks",
