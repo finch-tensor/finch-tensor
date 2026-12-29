@@ -103,9 +103,7 @@ def _narrow(x, type_) -> ntn.NotationExpression:
 
 class ImplicitTensorFType(FinchTensorFType, MutableStructFType):
     """
-    The ftype of a tensor which computes its values instead of storing them. It
-    is passed to kernels by its shape, and its fill if that is dynamic, so that
-    a kernel may declare it as a workspace with the extents of its loops.
+    The ftype of a tensor that computes its values instead of storing them.
     """
 
     @abstractmethod
@@ -178,21 +176,7 @@ class ImplicitTensorFType(FinchTensorFType, MutableStructFType):
         raise NotImplementedError(f"Cannot update a {self}")
 
     def lower_declare(self, ctx, lvl, init, op, shape):
-        if is_dynamic(self.fill_type):
-            raise NotImplementedError(f"Cannot declare the dynamic fill of a {self}")
-        shape = tuple(
-            dim
-            if dim.result_type == dim_t
-            else asm.Call(asm.Literal(ffuncs.astype(dim_t)), (dim,))
-            for dim, dim_t in zip(shape, self.shape_type, strict=True)
-        )
-        ctx.exec(
-            asm.SetAttr(
-                ctx(lvl.lvl.root),
-                asm.Literal("shape"),
-                asm.Call(asm.Literal(ffuncs.make_tuple), shape),
-            )
-        )
+        raise NotImplementedError(f"Cannot declare a {self}")
 
     def lower_freeze(self, ctx, tns, op):
         return tns
@@ -826,6 +810,30 @@ class ImplicitLevelFType(LevelFType, ImmutableStructFType):
         return self.tns.unfurl_dim(ctx, lvl, ext)
 
 
+class EyeTensorFType(PatternTensorFType):
+    """
+    The selects of a loop nest are eyes, which a kernel declares to give them
+    the extents of its loops.
+    """
+
+    def lower_declare(self, ctx, lvl, init, op, shape):
+        if is_dynamic(self.fill_type):
+            raise NotImplementedError(f"Cannot declare the dynamic fill of a {self}")
+        shape = tuple(
+            dim
+            if dim.result_type == dim_t
+            else asm.Call(asm.Literal(ffuncs.astype(dim_t)), (dim,))
+            for dim, dim_t in zip(shape, self.shape_type, strict=True)
+        )
+        ctx.exec(
+            asm.SetAttr(
+                ctx(lvl.lvl.root),
+                asm.Literal("shape"),
+                asm.Call(asm.Literal(ffuncs.make_tuple), shape),
+            )
+        )
+
+
 class EyeTensor(PatternTensor):
     def __init__(self, shape, *, k: int = 0, dtype=None):
         self._k = k
@@ -838,6 +846,10 @@ class EyeTensor(PatternTensor):
     def _bounds(cls, idxs, shape, *, k):
         diag = _add(idxs[0], k)
         return diag, _add(diag, 1)
+
+    @property
+    def ftype(self):
+        return EyeTensorFType(**vars(super().ftype))
 
     def declare(self, init, op, shape):
         self._shape = tuple(int(dim) for dim in shape)
