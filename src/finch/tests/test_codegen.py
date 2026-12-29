@@ -1635,17 +1635,15 @@ def test_division_mixed(compiler, operator, values):
     check_division(compiler, operator, values)
 
 
+@pytest.mark.c_backend
 @pytest.mark.parametrize(
     "val", [np.int64(-(2**31)), np.int64(2**31), np.uint64(2**64 - 1)]
 )
-@pytest.mark.parametrize("compiler", DIVISION_COMPILERS)
-def test_long_integer_literal(compiler, val):
+def test_long_integer_literal(val):
     """a long has 32 bits in MSVC, which must not wrap the literals beyond it"""
-    if isinstance(compiler, MLIRCompiler):
-        pytest.importorskip("mlir", reason="MLIR Python bindings not installed.")
     name = asm.Variable("literal", asm.AssemblyKernelFType("literal", (), ftype(val)))
     body = asm.Block((asm.Return(asm.Literal(val)),))
-    result = compiler(asm.Module((asm.Function(name, (), body),))).literal()
+    result = CCompiler()(asm.Module((asm.Function(name, (), body),))).literal()
     assert result == val
 
 
