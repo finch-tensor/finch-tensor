@@ -405,15 +405,20 @@ def test_reads_of_one_tensor_in_a_merged_loop_share_one_walk():
 
     # The rows of a are walked once, so the walk splits each row into its gaps
     # and its entries, rather than into the four cases of two walks.
+    # Each case is guarded, as its extent may be empty.
+    def is_case(node):
+        match node:
+            case asm.If(_, asm.Block(bodies)):
+                return any(isinstance(child, asm.ForLoop) for child in bodies)
+        return False
+
     walks = []
     for node in PostOrderDFS(asm_program):
         match node:
-            case asm.WhileLoop(_, asm.Block(bodies)) if any(
-                isinstance(child, asm.ForLoop) for child in bodies
-            ):
+            case asm.WhileLoop(_, asm.Block(bodies)) if any(map(is_case, bodies)):
                 walks.append(bodies)
     assert len(walks) == 1
-    assert sum(isinstance(child, asm.ForLoop) for child in walks[0]) == 2
+    assert sum(map(is_case, walks[0])) == 2
 
     row_degrees, col_degrees = NumbaCompiler()(asm_program).main(*bindings.values())
     np.testing.assert_array_equal(row_degrees.to_numpy(), np.count_nonzero(data, 1))

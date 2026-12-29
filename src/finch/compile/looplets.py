@@ -161,27 +161,18 @@ class StepperPass(LoopletPass):
                     steppers.append(st)
 
         steppers = list({id(stepper): stepper for stepper in steppers}.values())
-        idx_start = ntn.Variable(ctx.freshen("i_start"), idx.result_type)
-        start = ext.get_start()
-        seek_ext = ext
-        match start:
-            case ntn.Call():
-                # A sequence may leave an empty extent which starts past its end.
-                # The steppers must not skip to it, as the next extent may start
-                # earlier.
-                start = ntn.Call(ntn.L(ffuncs.min), (start, ext.get_end()))
-                seek_ext = SymbolicExtent(idx_start, ext.get_end())
-        _assign_index(ctx, idx_start, start)
         # A seek may move a stepper past the stop of its preamble.
         for stepper in steppers:
-            ctx.exec(stepper.seek(ctx, seek_ext))
+            ctx.exec(stepper.seek(ctx, ext))
             ctx.exec(stepper.preamble(ctx))
 
         full_body = Rewrite(PostWalk(lambda node: stepper_body(ctx, node)))(body)
 
         # Each phase ends after the nearest stop, or at the end of the loop, and
         # the steppers which stop there step past it.
+        idx_start = ntn.Variable(ctx.freshen("i_start"), idx.result_type)
         phase_end = ntn.Variable(ctx.freshen("i_end"), idx.result_type)
+        _assign_index(ctx, idx_start, ext.get_start())
         ctx_2 = ctx.scope()
         stops = tuple(stepper.stop(ctx_2) for stepper in steppers)
         nearest = ntn.Call(
@@ -312,7 +303,10 @@ class SequencePass(LoopletPass):
             subext = SymbolicExtent(subext_start, subext_end)
             sub_ctx = ctx.scope()
             sub_ctx(subext, self.looplet_simplify(sub_body))
-            blocks += sub_ctx.emit()
+            # Splits that are out of order leave an empty extent. This can cause issues
+            # later due to seeks, so we skip those extents.
+            nonempty = ctx.ctx(ntn.Call(ntn.L(ffuncs.lt), (subext_start, subext_end)))
+            blocks.append(asm.If(nonempty, asm.Block(sub_ctx.emit())))
 
         ctx.exec(asm.Block(tuple(blocks)))
 
