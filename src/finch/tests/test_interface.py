@@ -557,7 +557,11 @@ def test_unary_operations(a, a_wrap, ops, np_op):
 
                 result = finch.compute(result)
 
-            finch_assert_equal(result, expected)
+            if np.issubdtype(expected.dtype, np.floating):
+                # The math functions of C may round differently from numpy's.
+                finch_assert_allclose(result, expected, rtol=1e-15, atol=0.0)
+            else:
+                finch_assert_equal(result, expected)
 
 
 @pytest.mark.parametrize(
