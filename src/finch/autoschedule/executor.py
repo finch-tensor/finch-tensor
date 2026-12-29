@@ -4,13 +4,12 @@ from typing import Any
 import numpy as np
 
 from finch import finch_logic as lgc
-from finch.algebra import StructFType, is_dynamic, np_dtype
-from finch.algebra.tensor import Tensor, TensorFType, to_numpy
+from finch.algebra import is_dynamic, np_dtype
+from finch.algebra.tensor import Tensor, TensorFType
 from finch.autoschedule.tensor_stats import DenseStatsFactory
 from finch.finch_logic import LogicEvaluator, LogicLoader, LogicNode, StatsFactory
 from finch.finch_logic.nodes import TableValue
 from finch.symbolic import Namespace, PostWalk, Rewrite, UnvalidatedForm
-from finch.tensor import BufferizedNDArray
 
 from .formatter.formatter import BufferizedNDArrayFormatter
 
@@ -48,22 +47,12 @@ def extract_tensors(
     return root, bindings
 
 
-def as_struct(tns: Tensor) -> Tensor:
-    """Copy a tensor which can't be passed to a compiled kernel to a dense one."""
-    if isinstance(tns.ftype, StructFType):
-        return tns
-    return BufferizedNDArray.from_numpy(
-        np.asarray(to_numpy(tns)), fill_value=tns.fill, device=tns.device
-    )
-
-
 class LogicExecutor(UnvalidatedForm, LogicEvaluator):
     def __init__(
         self,
         ctx: LogicLoader | None = None,
         stats_factory: StatsFactory | None = None,
         cache: bool = False,
-        compiled: bool = False,
     ):
         if ctx is None:
             ctx = BufferizedNDArrayFormatter()
@@ -72,7 +61,6 @@ class LogicExecutor(UnvalidatedForm, LogicEvaluator):
         self.ctx: LogicLoader = ctx
         self.stats_factory = stats_factory
         self.cache = cache
-        self.compiled = compiled
         self.cached_kernels: dict[tuple[Any, Any], Any] = {}
 
     def lower(
@@ -95,8 +83,6 @@ class LogicExecutor(UnvalidatedForm, LogicEvaluator):
             stmt = lgc.Plan((stmt,))
 
         stmt, bindings = extract_tensors(stmt, bindings)
-        if self.compiled:
-            bindings = {var: as_struct(tns) for var, tns in bindings.items()}
 
         # A tensor's ftype says whether its fill may be specialized on, so a
         # dynamic fill already keeps the value out of the cache key and one
