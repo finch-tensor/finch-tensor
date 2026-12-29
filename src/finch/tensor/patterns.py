@@ -452,7 +452,7 @@ class PatternTensorFType(ImplicitTensorFType):
                     )
                 )
             )
-        return self._tensor_type._unfurl_dim(
+        return self.unfurl_pattern(
             ctx,
             ext,
             inside,
@@ -460,6 +460,25 @@ class PatternTensorFType(ImplicitTensorFType):
             tns.idxs,
             dims,
             **dict(self._constructor_kwargs),
+        )
+
+    def unfurl_pattern(
+        self, ctx, ext, inside, outside, idxs, shape, **kwargs
+    ) -> lplt.Looplet:
+        """
+        The looplet of the dimension after those indexed by `idxs`, made of the
+        looplets `inside` where the pattern may hold, and `outside` elsewhere.
+        `kwargs` are the constructor's. By default, the pattern holds on an
+        interval of the innermost dimension.
+        """
+        if len(idxs) < len(shape) - 1:
+            return inside
+        return _interval(inside, outside, *self.bounds(idxs, shape, **kwargs))
+
+    def bounds(self, idxs, shape, **kwargs) -> tuple:
+        """The start and stop of the pattern within the innermost dimension."""
+        raise NotImplementedError(
+            f"{self._tensor_type.__name__} does not support compilation"
         )
 
     @property
@@ -518,6 +537,8 @@ class PatternTensorFType(ImplicitTensorFType):
 
 
 class PatternTensor(OverrideTensor):
+    _ftype: type[PatternTensorFType] = PatternTensorFType
+
     def __init__(
         self,
         shape,
@@ -562,25 +583,6 @@ class PatternTensor(OverrideTensor):
         raise NotImplementedError
 
     @classmethod
-    def _unfurl_dim(
-        cls, ctx, ext, inside, outside, idxs, shape, **kwargs
-    ) -> lplt.Looplet:
-        """
-        The looplet of the dimension after those indexed by `idxs`, made of the
-        looplets `inside` where the pattern may hold, and `outside` elsewhere.
-        `kwargs` are the constructor's. By default, the pattern holds on an
-        interval of the innermost dimension.
-        """
-        if len(idxs) < len(shape) - 1:
-            return inside
-        return _interval(inside, outside, *cls._bounds(idxs, shape, **kwargs))
-
-    @classmethod
-    def _bounds(cls, idxs, shape, **kwargs) -> tuple:
-        """The start and stop of the pattern within the innermost dimension."""
-        raise NotImplementedError(f"{cls.__name__} does not support compilation")
-
-    @classmethod
     def _level_format_properties(cls, ndim: int) -> list[FormatProperty]:
         return []
 
@@ -611,7 +613,7 @@ class PatternTensor(OverrideTensor):
 
     @property
     def ftype(self):
-        return PatternTensorFType(
+        return self._ftype(
             self._fill_value.ftype,
             self._element_type,
             (ftype(np.intp),) * len(self.shape),
@@ -762,6 +764,10 @@ class EyeTensorFType(PatternTensorFType):
     the extents of its loops.
     """
 
+    def bounds(self, idxs, shape, *, k):
+        diag = _call(ffuncs.add, idxs[0], k)
+        return diag, _call(ffuncs.add, diag, 1)
+
     def lower_declare(self, ctx, lvl, init, op, shape):
         if is_dynamic(self.fill_type):
             raise NotImplementedError(f"Cannot declare the dynamic fill of a {self}")
@@ -781,21 +787,14 @@ class EyeTensorFType(PatternTensorFType):
 
 
 class EyeTensor(PatternTensor):
+    _ftype = EyeTensorFType
+
     def __init__(self, shape, *, k: int = 0, dtype=None):
         self._k = k
         super().__init__(shape, dtype=dtype, k=self._k)
 
     def contains(self, i, j) -> bool:
         return j - i == self._k
-
-    @classmethod
-    def _bounds(cls, idxs, shape, *, k):
-        diag = _call(ffuncs.add, idxs[0], k)
-        return diag, _call(ffuncs.add, diag, 1)
-
-    @property
-    def ftype(self):
-        return EyeTensorFType(**vars(super().ftype))
 
     def declare(self, init, op, shape):
         self._shape = tuple(int(dim) for dim in shape)
