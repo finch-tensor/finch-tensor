@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import builtins
-import functools
 import operator
 from abc import abstractmethod
 from copy import copy
@@ -49,67 +48,46 @@ def _shape_size(shape: tuple) -> int:
 
 def _call(op, *args) -> ntn.Call:
     """Call `op` on index expressions, where Python ints are literals."""
-    return ntn.Call(ntn.L(op), tuple(map(_index, args)))
-
-
-def _cast(x, type_) -> ntn.NotationExpression:
-    if x.result_type == type_:
-        return x
-    return ntn.Call(ntn.L(ffuncs.astype(type_)), (x,))
-
-
-def _index(x) -> ntn.NotationExpression:
-    """`x` as an intp, since a dimension may have a narrower type."""
-    match x:
-        case int() | np.integer():
-            return ntn.L(np.intp(x))
-        case _:
-            return _cast(x, ftype(np.intp))
-
-
-def _add(x, y) -> ntn.NotationExpression:
-    match y:
-        case 0:
-            return _index(x)
-        case _:
-            return _call(ffuncs.add, x, y)
+    return ntn.Call(
+        ntn.L(op),
+        tuple(
+            ntn.L(np.intp(x)) if isinstance(x, int | np.integer) else x for x in args
+        ),
+    )
 
 
 def _flat_index(idxs, shape):
     """The expression of the row-major position of `idxs`."""
-    if not idxs:
-        return 0
-    return functools.reduce(
-        lambda flat, dim: _add(_call(ffuncs.mul, flat, dim[1]), dim[0]),
-        zip(idxs[1:], shape[1:], strict=True),
-        idxs[0],
-    )
+    flat = 0
+    for idx, dim in zip(idxs, shape, strict=True):
+        flat = _call(ffuncs.add, _call(ffuncs.mul, flat, dim), idx)
+    return flat
 
 
 def _interval(inside, outside, start=None, stop=None) -> lplt.Looplet:
     """`inside` on `start:stop`, and `outside` elsewhere. None is unbounded."""
     looplet = inside
     if stop is not None:
-        looplet = _split(looplet, stop, outside)
-    if start is not None:
-        looplet = _split(outside, start, looplet)
-    return looplet
-
-
-def _split(head, split, tail) -> lplt.Sequence:
+        looplet = lplt.Sequence(
+            head=lambda ctx, idx: inside,
+            split=lambda ctx, ext: _narrow(stop, ext.get_end().result_type),
+            tail=lambda ctx, idx: outside,
+        )
+    if start is None:
+        return looplet
     return lplt.Sequence(
-        head=lambda ctx, idx: head,
-        split=lambda ctx, ext: _narrow(_index(split), ext.get_end().result_type),
-        tail=lambda ctx, idx: tail,
+        head=lambda ctx, idx: outside,
+        split=lambda ctx, ext: _narrow(start, ext.get_end().result_type),
+        tail=lambda ctx, idx: looplet,
     )
 
 
 def _narrow(x, type_) -> ntn.NotationExpression:
-    """Cast the intp `x` to the type of an extent, saturating if it is narrower."""
+    """Cast the index `x` to the type of an extent, saturating if it is narrower."""
     info = np.iinfo(np_dtype(type_))
     if info.bits < np.iinfo(np.intp).bits:
         x = _call(ffuncs.min, _call(ffuncs.max, x, info.min), info.max)
-    return _cast(x, type_)
+    return _call(ffuncs.astype(type_), x)
 
 
 class ImplicitTensorFType(FinchTensorFType, MutableStructFType):
@@ -200,9 +178,11 @@ class ImplicitTensorFType(FinchTensorFType, MutableStructFType):
 
 
 def _lookup_child(tns: ntn.Fiber) -> lplt.Lookup:
+    # A loop may have a narrower index, so it is cast for the arithmetic on it.
+    intp = ffuncs.astype(ftype(np.intp))
     return lplt.Lookup(
         lambda ctx, idx: lplt.Run(
-            ntn.Fiber(ntn.Child(tns.lvl), tns.pos, (*tns.idxs, idx))
+            ntn.Fiber(ntn.Child(tns.lvl), tns.pos, (*tns.idxs, _call(intp, idx)))
         )
     )
 
@@ -249,8 +229,8 @@ class IndexTensorFType(ImplicitTensorFType):
         dims = self.dims(ctx(tns))
 
         def position(ctx, idx):
-            flat = _index(_flat_index((*tns.idxs, idx), dims))
-            return lplt.Run(ntn.Full(_cast(flat, self.element_type)))
+            flat = _flat_index((*tns.idxs, idx), dims)
+            return lplt.Run(ntn.Full(_call(ffuncs.astype(self.element_type), flat)))
 
         return lplt.Lookup(position)
 
@@ -529,8 +509,8 @@ class PatternTensorFType(ImplicitTensorFType):
             if nind == self.ndim - 1
             else _lookup_child(tns),
             lplt.Run(ntn.Full(self.fill(obj), dims[nind + 1 :])),
-            tuple(map(_index, tns.idxs)),
-            tuple(map(_index, dims)),
+            tns.idxs,
+            dims,
             **dict(self._constructor_kwargs),
         )
 
@@ -878,8 +858,8 @@ class EyeTensor(PatternTensor):
 
     @classmethod
     def _bounds(cls, idxs, shape, *, k):
-        diag = _add(idxs[0], k)
-        return diag, _add(diag, 1)
+        diag = _call(ffuncs.add, idxs[0], k)
+        return diag, _call(ffuncs.add, diag, 1)
 
     @property
     def ftype(self):
