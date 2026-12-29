@@ -1,8 +1,10 @@
 name: Etiquette
 
+# The "rude" label skips the size and reviews checks; GitHub counts a skipped job as
+# passed. Every label change reruns them, so removing the label enforces them again.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
 
 permissions:
   contents: read
@@ -21,6 +23,7 @@ jobs:
   size:
     # Not a required check: a PR over the limit fails here but can still merge.
     name: "Etiquette: size"
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'rude') }}
     runs-on: ubuntu-latest
     steps:
       - name: Diff is below 500 lines
@@ -66,7 +69,9 @@ jobs:
     # Required check: from START on, merging your Nth PR takes 2N submitted
     # reviews of other people's PRs. Bots can't review, so their PRs skip it.
     name: "Etiquette: reviews"
-    if: github.event.pull_request.user.type != 'Bot'
+    if: >-
+      github.event.pull_request.user.type != 'Bot'
+      && !contains(github.event.pull_request.labels.*.name, 'rude')
     runs-on: ubuntu-latest
     env:
       AUTHOR: ${{ github.event.pull_request.user.login }}
