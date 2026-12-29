@@ -574,7 +574,16 @@ def c_literal(ctx: Any, val: Any) -> str:
 
 
 def numpy_c_literal(fmt: FType, x, ctx):
-    value = ("true" if x else "false") if isinstance(x, np.bool_) else str(x.item())
+    match x:
+        case np.bool_():
+            value = "true" if x else "false"
+        # A long has 32 bits in MSVC, which reads a longer literal as unsigned.
+        case np.unsignedinteger():
+            value = f"{x}ULL"
+        case np.integer():
+            value = f"{x}LL"
+        case _:
+            value = str(x.item())
     return f"({ctx.ctype_name(c_type(fmt))}){value}"
 
 

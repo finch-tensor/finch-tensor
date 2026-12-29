@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import builtins
 import operator
+from abc import abstractmethod
 from copy import copy
 from dataclasses import dataclass, replace
 from typing import Any
@@ -19,7 +20,6 @@ from finch.algebra import (
     MutableStructFType,
     StaticFill,
     StaticFillFType,
-    TensorFType,
     TupleFType,
     as_fill,
     ffuncs,
@@ -45,12 +45,159 @@ def _shape_size(shape: tuple) -> int:
     return int(np.prod(shape, dtype=np.intp)) if shape else 1
 
 
+def _call(op, *args) -> ntn.Call:
+    """Call `op` on index expressions, where Python ints are literals."""
+    return ntn.Call(
+        ntn.L(op),
+        tuple(
+            ntn.L(np.intp(x)) if isinstance(x, int | np.integer) else x for x in args
+        ),
+    )
+
+
+def _lower_flat_index(idxs, shape):
+    """The expression of the row-major position of `idxs`."""
+    flat = 0
+    for idx, dim in zip(idxs, shape, strict=True):
+        flat = _call(ffuncs.add, _call(ffuncs.mul, flat, dim), idx)
+    return flat
+
+
+def _interval(inside, outside, start=None, stop=None) -> lplt.Looplet:
+    """`inside` on `start:stop`, and `outside` elsewhere. None is unbounded."""
+    looplet = inside
+    if stop is not None:
+        looplet = lplt.Sequence(
+            head=lambda ctx, idx: inside,
+            split=lambda ctx, ext: stop,
+            tail=lambda ctx, idx: outside,
+        )
+    if start is None:
+        return looplet
+    return lplt.Sequence(
+        head=lambda ctx, idx: outside,
+        split=lambda ctx, ext: start,
+        tail=lambda ctx, idx: looplet,
+    )
+
+
 @dataclass(frozen=True, eq=False)
-class IndexTensorFType(TensorFType):
+class ImplicitTensorFType(FinchTensorFType, MutableStructFType):
+    """
+    The ftype of a tensor that computes its values instead of storing them.
+    """
+
+    _fill_type: AbstractFillFType
     _element_type: FType
     _shape_type: tuple[FType, ...]
-    _fill_type: AbstractFillFType
 
+    @abstractmethod
+    def unfurl_dim(self, ctx, tns: ntn.Fiber, ext) -> lplt.Looplet:
+        """The looplet of the dimension after those indexed by `tns.idxs`."""
+
+    @property
+    def fill_type(self) -> AbstractFillFType:
+        return self._fill_type
+
+    @property
+    def element_type(self) -> FType:
+        return self._element_type
+
+    @property
+    def shape_type(self):
+        return self._shape_type
+
+    def with_fill(self, fill_type: AbstractFillFType):
+        return replace(self, _fill_type=fill_type)
+
+    def from_numpy(self, arr):
+        raise NotImplementedError
+
+    def __call__(self, val: Any):
+        raise NotImplementedError(
+            f"Tensor conversion not yet implemented for {type(self).__name__}"
+        )
+
+    @property
+    def struct_fields(self):
+        fields: list[tuple[str, FType]] = [
+            ("shape", TupleFType.from_tuple(self.shape_type))
+        ]
+        if is_dynamic(self.fill_type):
+            fields.append(("fill", self.element_type))
+        return fields
+
+    def struct_getattr(self, obj, attr):
+        return obj.fill_value if attr == "fill" else getattr(obj, attr)
+
+    def struct_setattr(self, obj, attr, value):
+        # Kernels only change the shape.
+        if attr == "shape":
+            obj._shape = tuple(
+                type(old)(dim) for old, dim in zip(obj._shape, value, strict=True)
+            )
+
+    def from_fields(self, shape, fill=None):
+        if is_dynamic(self.fill_type):
+            static = self.with_fill(StaticFillFType(fill))
+            return static.construct(shape).with_fill(self.fill_type(fill))
+        return self.construct(shape)
+
+    @property
+    def lvl_t(self):
+        return ImplicitLevelFType(self)
+
+    def get_child_type(self, attr):
+        if attr != "lvl":
+            raise TypeError(f"{self} does not support child {attr!r}")
+        return self.lvl_t
+
+    def get_child(self, obj, attr):
+        self.get_child_type(attr)
+        return obj
+
+    def dims(self, obj) -> tuple[ntn.Value, ...]:
+        shape = asm.GetAttr(obj, asm.Literal("shape"))
+        return tuple(
+            ntn.Value(asm.GetAttr(shape, asm.Literal(f"element_{r}")), dim_t)
+            for r, dim_t in enumerate(self.shape_type)
+        )
+
+    def fill(self, obj) -> ntn.NotationExpression:
+        match self.fill_type:
+            case StaticFillFType() as fill_type:
+                return ntn.Literal(fill_type.value)
+        return ntn.Value(asm.GetAttr(obj, asm.Literal("fill")), self.element_type)
+
+    def lower_dim(self, ctx, lvl, r):
+        return self.lvl_t.level_lower_dim(ctx, ctx(lvl.lvl), r)
+
+    def lower_fill(self, ctx, lvl):
+        return ctx(self.fill(ctx(lvl)))
+
+    def lower_unwrap(self, ctx, lvl):
+        if self.ndim:
+            raise NotImplementedError(f"Unfurl a {self} before reading it")
+        return self.lower_fill(ctx, lvl)
+
+    def lower_increment(self, ctx, lvl, op, val):
+        raise NotImplementedError(f"Cannot update a {self}")
+
+    def lower_declare(self, ctx, lvl, init, op, shape):
+        raise NotImplementedError(f"Cannot declare a {self}")
+
+    def lower_freeze(self, ctx, tns, op):
+        return tns
+
+    def lower_thaw(self, ctx, tns, op):
+        return tns
+
+    def unfurl(self, ctx, tns, ext, mode, proto):
+        return self.unfurl_dim(ctx, ctx.resolve(tns), ext)
+
+
+@dataclass(frozen=True, eq=False)
+class IndexTensorFType(ImplicitTensorFType):
     def __init__(
         self,
         _element_type: FType | type = np.intp,
@@ -71,26 +218,31 @@ class IndexTensorFType(TensorFType):
         )
 
     @property
-    def fill_type(self) -> AbstractFillFType:
-        return self._fill_type
+    def struct_name(self):
+        return "IndexTensor"
 
-    def with_fill(self, fill_type: AbstractFillFType) -> IndexTensorFType:
-        return IndexTensorFType(self._element_type, self._shape_type, fill_type)
+    def unfurl_dim(self, ctx, tns, ext):
+        if len(tns.idxs) < self.ndim - 1:
+            return lplt.Lookup(
+                lambda ctx, idx: lplt.Run(
+                    replace(
+                        tns,
+                        lvl=ntn.Child(tns.lvl),
+                        idxs=(*tns.idxs, idx),
+                    )
+                )
+            )
+        dims = self.dims(ctx(tns))
 
-    @property
-    def element_type(self) -> FType:
-        return self._element_type
+        def position(ctx, idx):
+            flat = _lower_flat_index((*tns.idxs, idx), dims)
+            return lplt.Run(ntn.Full(_call(ffuncs.astype(self.element_type), flat)))
 
-    @property
-    def shape_type(self):
-        return self._shape_type
+        return lplt.Lookup(position)
 
     @property
     def level_format_properties(self) -> list[FormatProperty]:
         return [Dense(tuple(range(n + 1))) for n in range(self.ndim)]
-
-    def from_numpy(self, arr):
-        raise NotImplementedError
 
     def __eq__(self, other):
         if not isinstance(other, IndexTensorFType):
@@ -107,49 +259,22 @@ class IndexTensorFType(TensorFType):
     def construct(self, shape: tuple) -> IndexTensor:
         return IndexTensor(shape, self.element_type)
 
-    def __call__(self, val: Any) -> IndexTensor:
-        """
-        Convert a tensor to this index tensor type.
-
-        Args:
-            val: A tensor to convert to this type.
-        Returns:
-            An IndexTensor instance of this type.
-        """
-        raise NotImplementedError(
-            f"Tensor conversion not yet implemented for {type(self).__name__}"
-        )
-
 
 @dataclass(frozen=True, eq=False)
-class FillTensorFType(TensorFType):
-    _fill_type: AbstractFillFType
-    _element_type: FType
-    _shape_type: tuple
-
+class FillTensorFType(ImplicitTensorFType):
     @property
-    def fill_type(self) -> AbstractFillFType:
-        return self._fill_type
+    def struct_name(self):
+        return "FillTensor"
 
-    def with_fill(self, fill_type: AbstractFillFType) -> FillTensorFType:
-        return replace(self, _fill_type=fill_type)
-
-    @property
-    def element_type(self) -> FType:
-        return self._element_type
-
-    @property
-    def shape_type(self):
-        return self._shape_type
+    def unfurl_dim(self, ctx, tns, ext):
+        obj = ctx(tns)
+        return lplt.Run(ntn.Full(self.fill(obj), self.dims(obj)[len(tns.idxs) + 1 :]))
 
     @property
     def level_format_properties(self) -> list[FormatProperty]:
         return [Dense(tuple(range(n + 1))) for n in range(self.ndim)] + [
             Repeated(tuple(range(n)), (n,)) for n in range(self.ndim)
         ]
-
-    def from_numpy(self, arr):
-        raise NotImplementedError
 
     def __eq__(self, other):
         if not isinstance(other, FillTensorFType):
@@ -165,19 +290,6 @@ class FillTensorFType(TensorFType):
 
     def construct(self, shape: tuple) -> FillTensor:
         return FillTensor(shape, resolve_fill(self._fill_type))
-
-    def __call__(self, val: Any) -> FillTensor:
-        """
-        Convert a tensor to this fill tensor type.
-
-        Args:
-            val: A tensor to convert to this type.
-        Returns:
-            A FillTensor instance of this type.
-        """
-        raise NotImplementedError(
-            f"Tensor conversion not yet implemented for {type(self).__name__}"
-        )
 
 
 class FillTensor(OverrideTensor):
@@ -309,28 +421,65 @@ class IndexTensor(OverrideTensor):
 
 
 @dataclass(frozen=True, eq=False)
-class PatternTensorFType(TensorFType):
-    _fill_type: AbstractFillFType
+class PatternTensorFType(ImplicitTensorFType):
     _pattern_value: Any
-    _element_type: FType
-    _shape_type: tuple
     _tensor_type: type[PatternTensor]
     _constructor_kwargs: tuple[tuple[str, Any], ...]
 
     @property
-    def fill_type(self) -> AbstractFillFType:
-        return self._fill_type
+    def struct_name(self):
+        return self._tensor_type.__name__
 
-    def with_fill(self, fill_type: AbstractFillFType) -> PatternTensorFType:
-        return replace(self, _fill_type=fill_type)
+    def lower_unwrap(self, ctx, lvl):
+        if self.ndim == 0 and self.construct(()).contains():
+            return asm.Literal(self._pattern_value)
+        return super().lower_unwrap(ctx, lvl)
 
-    @property
-    def element_type(self) -> FType:
-        return self._element_type
+    def unfurl_dim(self, ctx, tns, ext):
+        obj = ctx(tns)
+        dims = self.dims(obj)
+        nind = len(tns.idxs)
+        inside: lplt.Looplet
+        if nind == self.ndim - 1:
+            inside = lplt.Run(ntn.Full(ntn.Literal(self._pattern_value)))
+        else:
+            inside = lplt.Lookup(
+                lambda ctx, idx: lplt.Run(
+                    replace(
+                        tns,
+                        lvl=ntn.Child(tns.lvl),
+                        idxs=(*tns.idxs, idx),
+                    )
+                )
+            )
+        return self.unfurl_pattern(
+            ctx,
+            ext,
+            inside,
+            lplt.Run(ntn.Full(self.fill(obj), dims[nind + 1 :])),
+            tns.idxs,
+            dims,
+            **dict(self._constructor_kwargs),
+        )
 
-    @property
-    def shape_type(self):
-        return self._shape_type
+    def unfurl_pattern(
+        self, ctx, ext, inside, outside, idxs, shape, **kwargs
+    ) -> lplt.Looplet:
+        """
+        The looplet of the dimension after those indexed by `idxs`, made of the
+        looplets `inside` where the pattern may hold, and `outside` elsewhere.
+        `kwargs` are the constructor's. By default, the pattern holds on an
+        interval of the innermost dimension.
+        """
+        if len(idxs) < len(shape) - 1:
+            return inside
+        return _interval(inside, outside, *self.bounds(idxs, shape, **kwargs))
+
+    def bounds(self, idxs, shape, **kwargs) -> tuple:
+        """The start and stop of the pattern within the innermost dimension."""
+        raise NotImplementedError(
+            f"{self._tensor_type.__name__} does not support compilation"
+        )
 
     @property
     def level_format_properties(self) -> list[FormatProperty]:
@@ -343,9 +492,6 @@ class PatternTensorFType(TensorFType):
 
     def protocols(self):
         return tuple((proto,) for proto in self.default_protocols())
-
-    def from_numpy(self, arr):
-        raise NotImplementedError
 
     def __eq__(self, other):
         match other:
@@ -389,13 +535,10 @@ class PatternTensorFType(TensorFType):
             **dict(self._constructor_kwargs),
         )
 
-    def __call__(self, val: Any) -> PatternTensor:
-        raise NotImplementedError(
-            f"Tensor conversion not yet implemented for {type(self).__name__}"
-        )
-
 
 class PatternTensor(OverrideTensor):
+    _ftype: type[PatternTensorFType] = PatternTensorFType
+
     def __init__(
         self,
         shape,
@@ -470,11 +613,11 @@ class PatternTensor(OverrideTensor):
 
     @property
     def ftype(self):
-        return PatternTensorFType(
+        return self._ftype(
             self._fill_value.ftype,
-            self._pattern_value,
             self._element_type,
-            tuple(ftype(dim) for dim in self.shape),
+            (ftype(np.intp),) * len(self.shape),
+            self._pattern_value,
             type(self),
             self._constructor_kwargs,
         )
@@ -525,105 +668,26 @@ class ReshapeMaskTensor(PatternTensor):
         )
 
 
-@dataclass(frozen=True, eq=False)
-class EyeTensorFType(PatternTensorFType, FinchTensorFType, MutableStructFType):
-    """
-    An eye tensor is passed to kernels by its shape, so that a kernel may
-    declare it as a workspace with the extents of its loops.
-    """
-
-    @property
-    def struct_name(self):
-        return "EyeTensor"
-
-    @property
-    def struct_fields(self):
-        return [("shape", TupleFType.from_tuple(self.shape_type))]
-
-    def struct_setattr(self, obj, attr, value):
-        match attr:
-            case "shape":
-                obj._shape = tuple(int(dim) for dim in value)
-            case _:
-                setattr(obj, attr, value)
-
-    def from_fields(self, shape):
-        return self.construct(shape)
-
-    @property
-    def lvl_t(self):
-        return EyeLevelFType(self)
-
-    def get_child_type(self, attr):
-        if attr != "lvl":
-            raise TypeError(f"{self} does not support child {attr!r}")
-        return self.lvl_t
-
-    def get_child(self, obj, attr):
-        self.get_child_type(attr)
-        return obj
-
-    def lower_dim(self, ctx, lvl, r):
-        return self.lvl_t.level_lower_dim(ctx, ctx(lvl.lvl), r)
-
-    def lower_fill(self, ctx, lvl):
-        match self.fill_type:
-            case StaticFillFType() as fill_type:
-                return asm.Literal(fill_type.value)
-        raise NotImplementedError(f"Cannot lower the dynamic fill of a {self}")
-
-    def lower_unwrap(self, ctx, lvl):
-        raise NotImplementedError(f"Unfurl a {self} before reading it")
-
-    def lower_increment(self, ctx, lvl, op, val):
-        raise NotImplementedError(f"Cannot update a {self}")
-
-    def lower_declare(self, ctx, lvl, init, op, shape):
-        shape = tuple(
-            dim
-            if dim.result_type == dim_t
-            else asm.Call(asm.Literal(ffuncs.astype(dim_t)), (dim,))
-            for dim, dim_t in zip(shape, self.shape_type, strict=True)
-        )
-        ctx.exec(
-            asm.SetAttr(
-                ctx(lvl.lvl.root),
-                asm.Literal("shape"),
-                asm.Call(asm.Literal(ffuncs.make_tuple), shape),
-            )
-        )
-
-    def lower_freeze(self, ctx, tns, op):
-        return tns
-
-    def lower_thaw(self, ctx, tns, op):
-        return tns
-
-    def unfurl(self, ctx, tns, ext, mode, proto):
-        tns = ctx.resolve(tns)
-        return self.lvl_t.level_unfurl(ctx, tns, ext, mode, proto, ctx(tns.pos))
-
-
 @dataclass(unsafe_hash=True)
-class EyeLevelFType(LevelFType, ImmutableStructFType):
-    """The rows (`nind == 0`) or columns (`nind == 1`) of an eye tensor."""
+class ImplicitLevelFType(LevelFType, ImmutableStructFType):
+    """The dimensions of an implicit tensor from `nind` on."""
 
-    tns: EyeTensorFType
+    tns: ImplicitTensorFType
     nind: int = 0
 
     @property
     def struct_name(self):
-        return "EyeLevel"
+        return "ImplicitLevel"
 
     @property
     def struct_fields(self):
         return [("tns", self.tns)]
 
     def from_fields(self, tns):
-        raise NotImplementedError("An eye level is a view of its tensor")
+        raise NotImplementedError("An implicit level is a view of its tensor")
 
     def construct(self, shape, *, pos):
-        raise NotImplementedError("An eye level is a view of its tensor")
+        raise NotImplementedError("An implicit level is a view of its tensor")
 
     def level_get_child_type(self, attr):
         if attr != "lvl" or self.ndim == 0:
@@ -636,7 +700,7 @@ class EyeLevelFType(LevelFType, ImmutableStructFType):
 
     @property
     def lvl_t(self):
-        return EyeLevelFType(self.tns, self.nind + 1)
+        return ImplicitLevelFType(self.tns, self.nind + 1)
 
     @property
     def ndim(self):
@@ -660,11 +724,11 @@ class EyeLevelFType(LevelFType, ImmutableStructFType):
 
     @property
     def buffer_type(self):
-        raise NotImplementedError("An eye level has no buffer")
+        raise NotImplementedError("An implicit level has no buffer")
 
     @property
     def buffer_factory(self):
-        raise NotImplementedError("An eye level has no buffer")
+        raise NotImplementedError("An implicit level has no buffer")
 
     def level_format_properties(self, n):
         raise NotImplementedError
@@ -673,7 +737,7 @@ class EyeLevelFType(LevelFType, ImmutableStructFType):
         raise NotImplementedError
 
     def level_lower_declare(self, ctx, lvl, init, op, shape, pos):
-        raise NotImplementedError("Declare the owning eye tensor instead")
+        raise NotImplementedError("Declare the owning tensor instead")
 
     def level_lower_freeze(self, ctx, lvl, op, pos):
         return lvl
@@ -682,56 +746,55 @@ class EyeLevelFType(LevelFType, ImmutableStructFType):
         return lvl
 
     def level_lower_dim(self, ctx, lvl, r):
-        return asm.GetAttr(
-            asm.GetAttr(lvl, asm.Literal("shape")),
-            asm.Literal(f"element_{self.nind + r}"),
-        )
+        return ctx(self.tns.dims(lvl)[self.nind + r])
 
     def level_lower_unwrap(self, ctx, lvl, pos):
-        raise NotImplementedError("Unfurl an eye level before reading it")
+        raise NotImplementedError("Unfurl an implicit level before reading it")
 
     def level_lower_increment(self, ctx, lvl, op, val, pos):
-        raise NotImplementedError("Cannot update an eye level")
+        raise NotImplementedError("Cannot update an implicit level")
 
     def level_unfurl(self, ctx, lvl, ext, mode, proto, pos):
-        if self.nind == 0:
-            return lplt.Lookup(
-                lambda ctx, idx: lplt.Run(
-                    ntn.Fiber(ntn.Child(lvl.lvl), lvl.pos, (*lvl.idxs, idx))
-                )
+        return self.tns.unfurl_dim(ctx, lvl, ext)
+
+
+class EyeTensorFType(PatternTensorFType):
+    """
+    The selects of a loop nest are eyes, which a kernel declares to give them
+    the extents of its loops.
+    """
+
+    def bounds(self, idxs, shape, *, k):
+        diag = _call(ffuncs.add, idxs[0], k)
+        return diag, _call(ffuncs.add, diag, 1)
+
+    def lower_declare(self, ctx, lvl, init, op, shape):
+        if is_dynamic(self.fill_type):
+            raise NotImplementedError(f"Cannot declare the dynamic fill of a {self}")
+        shape = tuple(
+            dim
+            if dim.result_type == dim_t
+            else asm.Call(asm.Literal(ffuncs.astype(dim_t)), (dim,))
+            for dim, dim_t in zip(shape, self.shape_type, strict=True)
+        )
+        ctx.exec(
+            asm.SetAttr(
+                ctx(lvl.lvl.root),
+                asm.Literal("shape"),
+                asm.Call(asm.Literal(ffuncs.make_tuple), shape),
             )
-        # A column holds the pattern only where it is offset by k from its row.
-        i = lvl.idxs[-1]
-        k = dict(self.tns._constructor_kwargs)["k"]
-        diag = ntn.Call(ntn.L(ffuncs.add), (i, ntn.L(i.result_type(k)))) if k else i
-
-        def run(val):
-            return lambda ctx, idx: lplt.Run(ntn.Full(ntn.Literal(val)))
-
-        return lplt.Sequence(
-            head=run(self.fill_type.value),
-            split=lambda ctx, ext: diag,
-            tail=lambda ctx, idx: lplt.Sequence(
-                head=run(self.tns._pattern_value),
-                split=lambda ctx, ext: ntn.Call(
-                    ntn.L(ffuncs.add), (diag, ext.get_unit())
-                ),
-                tail=run(self.fill_type.value),
-            ),
         )
 
 
 class EyeTensor(PatternTensor):
+    _ftype = EyeTensorFType
+
     def __init__(self, shape, *, k: int = 0, dtype=None):
         self._k = k
         super().__init__(shape, dtype=dtype, k=self._k)
 
     def contains(self, i, j) -> bool:
         return j - i == self._k
-
-    @property
-    def ftype(self):
-        return EyeTensorFType(**vars(super().ftype))
 
     def declare(self, init, op, shape):
         self._shape = tuple(int(dim) for dim in shape)

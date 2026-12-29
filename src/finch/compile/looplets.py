@@ -11,6 +11,13 @@ from finch.compile.lower import LoopletContext, LoopletPass, SymbolicExtent
 from finch.symbolic import PostOrderDFS, PostWalk, Rewrite
 
 
+def _assign_index(ctx, var: ntn.Variable, val: ntn.NotationExpression):
+    """Assign an index, whose type may differ from those of the tensors read."""
+    if val.result_type != var.result_type:
+        val = ntn.Call(ntn.L(ffuncs.astype(var.result_type)), (val,))
+    ctx.exec(asm.Assign(ctx.ctx(var), ctx.ctx(val)))
+
+
 class Looplet(ABC):
     @property
     @abstractmethod
@@ -165,17 +172,14 @@ class StepperPass(LoopletPass):
         # the steppers which stop there step past it.
         idx_start = ntn.Variable(ctx.freshen("i_start"), idx.result_type)
         phase_end = ntn.Variable(ctx.freshen("i_end"), idx.result_type)
-        ctx.exec(asm.Assign(ctx.ctx(idx_start), ctx.ctx(ext.get_start())))
+        _assign_index(ctx, idx_start, ext.get_start())
         ctx_2 = ctx.scope()
         stops = tuple(stepper.stop(ctx_2) for stepper in steppers)
         nearest = ntn.Call(
             ntn.L(ffuncs.add), (ntn.Call(ntn.L(ffuncs.min), stops), ext.get_unit())
         )
-        ctx_2.exec(
-            asm.Assign(
-                ctx_2.ctx(phase_end),
-                ctx_2.ctx(ntn.Call(ntn.L(ffuncs.min), (nearest, ext.get_end()))),
-            )
+        _assign_index(
+            ctx_2, phase_end, ntn.Call(ntn.L(ffuncs.min), (nearest, ext.get_end()))
         )
         ctx_2(SymbolicExtent(idx_start, phase_end), full_body)
         for stepper, stop in zip(steppers, stops, strict=True):
@@ -288,6 +292,9 @@ class SequencePass(LoopletPass):
                         ntn.Looplet(parts[id(tns)], type_), mode, (j, *idxs)
                     )
 
+        def cast(bound):
+            return ntn.Call(ntn.L(ffuncs.astype(idx.result_type)), (bound,))
+
         variations = self.get_sequence_variations(ctx, found_seqs, [], [], ext)
         blocks = []
 
@@ -296,10 +303,15 @@ class SequencePass(LoopletPass):
             sub_body = PostWalk(
                 partial(sequence_node, heads=heads, tails=tails, parts={})
             )(body)
-            subext = SymbolicExtent(subext_start, subext_end)
+            # Splits that are out of order leave an empty extent. This can cause issues
+            # later due to seeks, so we skip those extents.
+            nonempty = ctx.ctx(ntn.Call(ntn.L(ffuncs.lt), (subext_start, subext_end)))
+            # A split may be wider than the index, but a nonempty extent lies within
+            # the loop, so its bounds fit.
+            subext = SymbolicExtent(cast(subext_start), cast(subext_end))
             sub_ctx = ctx.scope()
             sub_ctx(subext, self.looplet_simplify(sub_body))
-            blocks += sub_ctx.emit()
+            blocks.append(asm.If(nonempty, asm.Block(sub_ctx.emit())))
 
         ctx.exec(asm.Block(tuple(blocks)))
 
@@ -454,7 +466,7 @@ class JumperPass(LoopletPass):
 
         idx_start = ntn.Variable(ctx.freshen("i_start"), idx.result_type)
         phase_end = ntn.Variable(ctx.freshen("i_end"), idx.result_type)
-        ctx.exec(asm.Assign(ctx.ctx(idx_start), ctx.ctx(ext.get_start())))
+        _assign_index(ctx, idx_start, ext.get_start())
         ctx_2 = ctx.scope()
         rest = SymbolicExtent(idx_start, ext.get_end())
         for jumper in jumpers.values():
@@ -464,11 +476,8 @@ class JumperPass(LoopletPass):
         furthest = ntn.Call(
             ntn.L(ffuncs.add), (ntn.Call(ntn.L(ffuncs.max), stops), ext.get_unit())
         )
-        ctx_2.exec(
-            asm.Assign(
-                ctx_2.ctx(phase_end),
-                ctx_2.ctx(ntn.Call(ntn.L(ffuncs.min), (furthest, ext.get_end()))),
-            )
+        _assign_index(
+            ctx_2, phase_end, ntn.Call(ntn.L(ffuncs.min), (furthest, ext.get_end()))
         )
         phase = SymbolicExtent(idx_start, phase_end)
 
