@@ -72,103 +72,13 @@ def test_matrix_multiplication(a, b):
     finch_assert_equal(result, expected)
 
 
-class TestOverrideTensorFType(finch.TensorFType):
-    # This class doesn't define any pytests
-    __test__ = False
-
-    def __init__(self, fmt):
-        self.fmt = fmt
-
-    def __eq__(self, other):
-        if not isinstance(other, TestOverrideTensorFType):
-            return False
-        return self.fmt == other.fmt
-
-    def __hash__(self):
-        return hash(self.fmt)
-
-    def construct(self, shape: tuple):
-        return TestOverrideTensor(
-            np.full(shape, self.fmt.fill_type.value, dtype=self.fmt.element_type)
-        )
-
-    def __call__(self, val):
-        """
-        Convert a tensor to this test eager tensor type.
-
-        Args:
-            val: A value to convert to this type.
-        Returns:
-            A TestOverrideTensor instance of this type.
-        """
-        raise NotImplementedError(
-            f"Tensor conversion not yet implemented for {type(self).__name__}"
-        )
-
-    def from_numpy(self, arr):
-        return TestOverrideTensor(arr)
-
-    @property
-    def fill_type(self):
-        return self.fmt.fill_type
-
-    @property
-    def element_type(self):
-        return self.fmt.element_type
-
-    @property
-    def shape_type(self):
-        return self.fmt.shape_type
-
-
-class TestOverrideTensor(finch.OverrideTensor):
+class TestOverrideTensor(finch.BufferizedNDArray):
     # This class doesn't define any pytests
     __test__ = False
 
     def __init__(self, array):
-        self.array = finch.asarray(array)
-
-    def __repr__(self):
-        return f"TestOverrideTensor({self.array})"
-
-    def __getitem__(self, item):
-        return self.array[item]
-
-    def __setitem__(self, idx, val):
-        self.array[idx] = val
-
-    def item(self):
-        return self.array.item()
-
-    def __hash__(self):
-        # TODO: correct hashing for ndarrays
-        return id(self.array)
-
-    @property
-    def shape(self):
-        return self.array.shape
-
-    @property
-    def ftype(self):
-        return TestOverrideTensorFType(finch.ftype(self.array))
-
-    @property
-    def fill_value(self):
-        return self.array.fill_value
-
-    @property
-    def element_type(self):
-        return self.ftype.element_type
-
-    @property
-    def shape_type(self):
-        return self.ftype.shape_type
-
-    def to_numpy(self):
-        return self.array
-
-    def to_scipy(self):
-        raise NotImplementedError(f"{type(self).__name__} does not support to_scipy.")
+        tns = finch.BufferizedNDArray.from_numpy(np.asarray(array))
+        super().__init__(tns.val, tns._shape, tns.strides)
 
 
 @pytest.mark.parametrize(
