@@ -81,14 +81,42 @@ def _interval(inside, outside, start=None, stop=None) -> lplt.Looplet:
     )
 
 
+@dataclass(frozen=True, eq=False)
 class ImplicitTensorFType(FinchTensorFType, MutableStructFType):
     """
     The ftype of a tensor that computes its values instead of storing them.
     """
 
+    _fill_type: AbstractFillFType
+    _element_type: FType
+    _shape_type: tuple[FType, ...]
+
     @abstractmethod
     def unfurl_dim(self, ctx, tns: ntn.Fiber, ext) -> lplt.Looplet:
         """The looplet of the dimension after those indexed by `tns.idxs`."""
+
+    @property
+    def fill_type(self) -> AbstractFillFType:
+        return self._fill_type
+
+    @property
+    def element_type(self) -> FType:
+        return self._element_type
+
+    @property
+    def shape_type(self):
+        return self._shape_type
+
+    def with_fill(self, fill_type: AbstractFillFType):
+        return replace(self, _fill_type=fill_type)
+
+    def from_numpy(self, arr):
+        raise NotImplementedError
+
+    def __call__(self, val: Any):
+        raise NotImplementedError(
+            f"Tensor conversion not yet implemented for {type(self).__name__}"
+        )
 
     @property
     def struct_fields(self):
@@ -170,10 +198,6 @@ class ImplicitTensorFType(FinchTensorFType, MutableStructFType):
 
 @dataclass(frozen=True, eq=False)
 class IndexTensorFType(ImplicitTensorFType):
-    _element_type: FType
-    _shape_type: tuple[FType, ...]
-    _fill_type: AbstractFillFType
-
     def __init__(
         self,
         _element_type: FType | type = np.intp,
@@ -192,13 +216,6 @@ class IndexTensorFType(ImplicitTensorFType):
             if _fill_type is None
             else _fill_type,
         )
-
-    @property
-    def fill_type(self) -> AbstractFillFType:
-        return self._fill_type
-
-    def with_fill(self, fill_type: AbstractFillFType) -> IndexTensorFType:
-        return IndexTensorFType(self._element_type, self._shape_type, fill_type)
 
     @property
     def struct_name(self):
@@ -224,19 +241,8 @@ class IndexTensorFType(ImplicitTensorFType):
         return lplt.Lookup(position)
 
     @property
-    def element_type(self) -> FType:
-        return self._element_type
-
-    @property
-    def shape_type(self):
-        return self._shape_type
-
-    @property
     def level_format_properties(self) -> list[FormatProperty]:
         return [Dense(tuple(range(n + 1))) for n in range(self.ndim)]
-
-    def from_numpy(self, arr):
-        raise NotImplementedError
 
     def __eq__(self, other):
         if not isinstance(other, IndexTensorFType):
@@ -253,33 +259,9 @@ class IndexTensorFType(ImplicitTensorFType):
     def construct(self, shape: tuple) -> IndexTensor:
         return IndexTensor(shape, self.element_type)
 
-    def __call__(self, val: Any) -> IndexTensor:
-        """
-        Convert a tensor to this index tensor type.
-
-        Args:
-            val: A tensor to convert to this type.
-        Returns:
-            An IndexTensor instance of this type.
-        """
-        raise NotImplementedError(
-            f"Tensor conversion not yet implemented for {type(self).__name__}"
-        )
-
 
 @dataclass(frozen=True, eq=False)
 class FillTensorFType(ImplicitTensorFType):
-    _fill_type: AbstractFillFType
-    _element_type: FType
-    _shape_type: tuple
-
-    @property
-    def fill_type(self) -> AbstractFillFType:
-        return self._fill_type
-
-    def with_fill(self, fill_type: AbstractFillFType) -> FillTensorFType:
-        return replace(self, _fill_type=fill_type)
-
     @property
     def struct_name(self):
         return "FillTensor"
@@ -289,21 +271,10 @@ class FillTensorFType(ImplicitTensorFType):
         return lplt.Run(ntn.Full(self.fill(obj), self.dims(obj)[len(tns.idxs) + 1 :]))
 
     @property
-    def element_type(self) -> FType:
-        return self._element_type
-
-    @property
-    def shape_type(self):
-        return self._shape_type
-
-    @property
     def level_format_properties(self) -> list[FormatProperty]:
         return [Dense(tuple(range(n + 1))) for n in range(self.ndim)] + [
             Repeated(tuple(range(n)), (n,)) for n in range(self.ndim)
         ]
-
-    def from_numpy(self, arr):
-        raise NotImplementedError
 
     def __eq__(self, other):
         if not isinstance(other, FillTensorFType):
@@ -319,19 +290,6 @@ class FillTensorFType(ImplicitTensorFType):
 
     def construct(self, shape: tuple) -> FillTensor:
         return FillTensor(shape, resolve_fill(self._fill_type))
-
-    def __call__(self, val: Any) -> FillTensor:
-        """
-        Convert a tensor to this fill tensor type.
-
-        Args:
-            val: A tensor to convert to this type.
-        Returns:
-            A FillTensor instance of this type.
-        """
-        raise NotImplementedError(
-            f"Tensor conversion not yet implemented for {type(self).__name__}"
-        )
 
 
 class FillTensor(OverrideTensor):
@@ -464,19 +422,9 @@ class IndexTensor(OverrideTensor):
 
 @dataclass(frozen=True, eq=False)
 class PatternTensorFType(ImplicitTensorFType):
-    _fill_type: AbstractFillFType
     _pattern_value: Any
-    _element_type: FType
-    _shape_type: tuple
     _tensor_type: type[PatternTensor]
     _constructor_kwargs: tuple[tuple[str, Any], ...]
-
-    @property
-    def fill_type(self) -> AbstractFillFType:
-        return self._fill_type
-
-    def with_fill(self, fill_type: AbstractFillFType) -> PatternTensorFType:
-        return replace(self, _fill_type=fill_type)
 
     @property
     def struct_name(self):
@@ -515,14 +463,6 @@ class PatternTensorFType(ImplicitTensorFType):
         )
 
     @property
-    def element_type(self) -> FType:
-        return self._element_type
-
-    @property
-    def shape_type(self):
-        return self._shape_type
-
-    @property
     def level_format_properties(self) -> list[FormatProperty]:
         return self._tensor_type._level_format_properties(self.ndim)
 
@@ -533,9 +473,6 @@ class PatternTensorFType(ImplicitTensorFType):
 
     def protocols(self):
         return tuple((proto,) for proto in self.default_protocols())
-
-    def from_numpy(self, arr):
-        raise NotImplementedError
 
     def __eq__(self, other):
         match other:
@@ -577,11 +514,6 @@ class PatternTensorFType(ImplicitTensorFType):
             shape,
             dtype=self.element_type,
             **dict(self._constructor_kwargs),
-        )
-
-    def __call__(self, val: Any) -> PatternTensor:
-        raise NotImplementedError(
-            f"Tensor conversion not yet implemented for {type(self).__name__}"
         )
 
 
@@ -681,9 +613,9 @@ class PatternTensor(OverrideTensor):
     def ftype(self):
         return PatternTensorFType(
             self._fill_value.ftype,
-            self._pattern_value,
             self._element_type,
             (ftype(np.intp),) * len(self.shape),
+            self._pattern_value,
             type(self),
             self._constructor_kwargs,
         )
