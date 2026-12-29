@@ -265,6 +265,29 @@ class DenseLevelFType(SingleDimensionLevelFType, MutableStructFType):
 
 
 def dense(lvl, dimension_type=ftypes.intp):
+    """Create a level that stores every slice of its dimension.
+
+    A dense level keeps a slice for each index, including slices that hold only
+    the fill value. Stacking dense levels over an `element` level gives a dense
+    array.
+
+    Args:
+        lvl: The format of the level below this one.
+        dimension_type: The index type.
+
+    Returns:
+        A `DenseLevelFType`.
+
+    Examples:
+        Build a dense matrix format and an empty 2 x 3 tensor in it:
+
+        >>> import finch
+        >>> fmt = finch.fiber_tensor(finch.dense(finch.dense(finch.element(0.0))))
+        >>> A = fmt.construct((2, 3))
+        >>> finch.to_numpy(A)
+        array([[0., 0., 0.],
+               [0., 0., 0.]])
+    """
     return DenseLevelFType(lvl, dimension_type=dimension_type)
 
 

@@ -671,6 +671,39 @@ class SparseListLevelFType(SingleDimensionLevelFType, MutableStructFType):
 
 
 def sparse_list(lvl_t, dimension_type=None):
+    """Create a level that stores only the slices holding non-fill values.
+
+    The level keeps the indices of its stored slices as a sorted list, so a
+    `dense` level over a `sparse_list` level gives the CSR format.
+
+    Args:
+        lvl_t: The format of the level below this one.
+        dimension_type: The index type. Defaults to the index type of `lvl_t`.
+            Pass it explicitly when `lvl_t` is an `element` level, which has no
+            index type.
+
+    Returns:
+        A `SparseListLevelFType`.
+
+    Examples:
+        Build a CSR format and an empty 4 x 3 tensor in it:
+
+        >>> import finch
+        >>> csr = finch.fiber_tensor(
+        ...     finch.dense(finch.sparse_list(finch.element(0.0), finch.intp))
+        ... )
+        >>> A = csr.construct((4, 3))
+        >>> finch.to_scipy(A).nnz
+        0
+
+        A SciPy CSR matrix converts to a `dense` over `sparse_list` format:
+
+        >>> import scipy.sparse as sps
+        >>> B = finch.asarray(sps.csr_array([[0, 0, 4.4], [1.1, 0, 0]]))
+        >>> finch.to_scipy(B).toarray()
+        array([[0. , 0. , 4.4],
+               [1.1, 0. , 0. ]])
+    """
     if dimension_type is None:
         dimension_type = lvl_t.dimension_type
     return SparseListLevelFType(lvl_t, dimension_type)

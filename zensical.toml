@@ -10,7 +10,13 @@ edit_uri = "blob/main/docs/"
 nav = [
   { "Home" = "index.md" },
   { "Why finch-tensor" = "why-finch-tensor.md" },
-  { "User Documentation" = "documentation/index.md" },
+  { "User Documentation" = [
+    "documentation/index.md",
+    { "Tensor Formats" = "documentation/sparse-array-formats.md" },
+    { "Compilation Targets" = "documentation/targets.md" },
+    { "Coming from NumPy" = "documentation/coming-from-numpy.md" },
+    { "Under The Hood" = "documentation/under-the-hood.md" },
+  ] },
   { "Contributing" = "contributing/index.md" },
 ]
 
