@@ -111,6 +111,10 @@ def create_shared_lib(filename: str, c_code: str, cc: str, cflags: Iterable[str]
         # Write the C code to a file
         c_file_path.write_text(c_code)
 
+        if cc is not None and Path(cc).stem == "clang-cl" and "_Complex" in c_code:
+            # Inline the arithmetic, since the functions for it aren't linked.
+            cflags = (*cflags, "/clang:-fcomplex-arithmetic=improved")
+
         # Compile the C code into a shared library
         compile_command = [
             str(cc),
@@ -641,18 +645,19 @@ def c_math(ctx: Any, op_type: Any, *args: Any) -> str:
         return f"{name}{f}({values})"
     match name:
         case "expm1":
-            return f"(cexp{f}({values}) - 1)"
+            return f"(__builtin_cexp{f}({values}) - 1)"
         case "log1p":
-            return f"clog{f}(1 + {values})"
+            return f"__builtin_clog{f}(1 + {values})"
         case "log2" | "log10":
-            return f"(({type_code})(clog{f}({values}) / log({name[3:]})))"
+            return f"(({type_code})(__builtin_clog{f}({values}) / log({name[3:]})))"
         case "pow":
             y = ctx(ctx.cache("y", args[1]))
-            return f"({y} == 0 ? 1 : cpow{f}({values}))"
+            return f"({y} == 0 ? 1 : __builtin_cpow{f}({values}))"
         case "rint":
             z = ctx(ctx.cache("z", args[0]))
-            return f"CMPLX{f.upper()}(rint(creal({z})), rint(cimag({z})))"
-    return f"c{name}{f}({values})"
+            parts = f"rint(__real__ {z}), rint(__imag__ {z})"
+            return f"(({type_code})__builtin_complex({parts}))"
+    return f"__builtin_c{name}{f}({values})"
 
 
 def c_scalar(ctx: Any, op_type: Any, *args: Any) -> str:
@@ -664,11 +669,13 @@ def c_scalar(ctx: Any, op_type: Any, *args: Any) -> str:
     kind = np_dtype(args[0].result_type).kind
     x, *ys = (ctx(ctx.cache("arg", arg)) for arg in args)
     y = ys[0] if ys else ""
-    re, im = (f"creal({x})", f"cimag({x})") if kind == "c" else (f"(double){x}", "0.0")
+    re, im = (
+        (f"__real__ {x}", f"__imag__ {x}") if kind == "c" else (f"(double){x}", "0.0")
+    )
     match op_type:
         case ffuncs._AbsFType():
             code = {
-                "c": f"cabs({x})",
+                "c": f"__builtin_cabs({x})",
                 "f": f"fabs({x})",
                 "i": f"({x} < 0 ? -{x} : {x})",
             }.get(kind, x)
@@ -682,7 +689,7 @@ def c_scalar(ctx: Any, op_type: Any, *args: Any) -> str:
             zero = least if kind == "i" and dtype.itemsize >= 4 else "0"
             code = f"{x} == 0 ? {zero} : 1 / {x}" if kind in "iub" else f"1 / {x}"
         case ffuncs._SignFType() if kind == "c":
-            code = f"{x} == 0 ? 0 : {x} / cabs({x})"
+            code = f"{x} == 0 ? 0 : {x} / __builtin_cabs({x})"
         case ffuncs._SignFType():
             code = f"{x} != {x} ? {x} : ({x} > 0) - ({x} < 0)"
         case ffuncs._SignbitFType():
@@ -700,7 +707,7 @@ def c_scalar(ctx: Any, op_type: Any, *args: Any) -> str:
         case ffuncs._ImagFType():
             code = im
         case ffuncs._ConjFType() | ffuncs._ConjugateFType() if kind == "c":
-            code = f"conj({x})"
+            code = f"~{x}"
         case ffuncs._TruthFType():
             code = f"{x} != 0"
         case ffuncs._LogicalNotFType():
@@ -854,7 +861,8 @@ def numpy_c_literal(fmt: FType, x, ctx):
         case np.bool_():
             value = "true" if x else "false"
         case np.complexfloating():
-            value = f"CMPLX({c_float(ctx, x.real)}, {c_float(ctx, x.imag)})"
+            re, im = c_float(ctx, x.real), c_float(ctx, x.imag)
+            value = f"__builtin_complex((double){re}, (double){im})"
         case np.floating():
             value = c_float(ctx, x)
         # A long has 32 bits in MSVC, which reads a longer literal as unsigned.
@@ -976,8 +984,8 @@ ctype_to_c_name: dict[Any, tuple[str, list[str]]] = {
     ctypes.c_uint64: ("uint64_t", ["stdint.h"]),
     ctypes.c_float: ("float", []),
     ctypes.c_double: ("double", []),
-    CComplex64: ("float _Complex", ["complex.h"]),
-    CComplex128: ("double _Complex", ["complex.h"]),
+    CComplex64: ("float _Complex", []),
+    CComplex128: ("double _Complex", []),
     ctypes.c_char_p: ("char*", []),
     ctypes.c_wchar_p: ("wchar_t*", ["wchar.h"]),
     ctypes.c_void_p: ("void*", []),
