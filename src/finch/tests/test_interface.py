@@ -72,15 +72,6 @@ def test_matrix_multiplication(a, b):
     finch_assert_equal(result, expected)
 
 
-class TestOverrideTensor(finch.BufferizedNDArray):
-    # This class doesn't define any pytests
-    __test__ = False
-
-    def __init__(self, array):
-        tns = finch.BufferizedNDArray.from_numpy(np.asarray(array))
-        super().__init__(tns.val, tns._shape, tns.strides)
-
-
 @pytest.mark.parametrize(
     "a, b",
     [
@@ -95,7 +86,7 @@ class TestOverrideTensor(finch.BufferizedNDArray):
     "a_wrap",
     [
         lambda x: x,
-        TestOverrideTensor,
+        finch.asarray,
         finch.defer,
     ],
 )
@@ -103,7 +94,7 @@ class TestOverrideTensor(finch.BufferizedNDArray):
     "b_wrap",
     [
         lambda x: x,
-        TestOverrideTensor,
+        finch.asarray,
         finch.defer,
     ],
 )
@@ -497,7 +488,7 @@ def test_nan_fill_value_ftype_equality():
     "a_wrap",
     [
         lambda x: x,
-        TestOverrideTensor,
+        finch.asarray,
         finch.defer,
     ],
 )
@@ -580,7 +571,7 @@ def test_unary_operations(a, a_wrap, ops, np_op):
     "a_wrap",
     [
         lambda x: x,
-        TestOverrideTensor,
+        finch.asarray,
         finch.defer,
     ],
 )
@@ -646,7 +637,7 @@ def test_complex_operations(a, a_wrap, op, np_op):
     "a_wrap",
     [
         lambda x: x,
-        TestOverrideTensor,
+        finch.asarray,
         finch.defer,
     ],
 )
@@ -654,7 +645,7 @@ def test_complex_operations(a, a_wrap, op, np_op):
     "b_wrap",
     [
         lambda x: x,
-        TestOverrideTensor,
+        finch.asarray,
         finch.defer,
     ],
 )
@@ -662,7 +653,7 @@ def test_complex_operations(a, a_wrap, op, np_op):
     "c_wrap",
     [
         lambda x: x,
-        TestOverrideTensor,
+        finch.asarray,
         finch.defer,
     ],
 )
@@ -721,7 +712,7 @@ def test_ternary_operations(a, b, c, a_wrap, b_wrap, c_wrap, ops, np_op, caller)
     "a_wrap",
     [
         lambda x: x,
-        TestOverrideTensor,
+        finch.asarray,
         finch.defer,
     ],
 )
@@ -779,7 +770,7 @@ def test_std_nan_propagation():
     assert np.isnan(result.item())
 
 
-@pytest.mark.parametrize("wrap", [lambda x: x, TestOverrideTensor, finch.defer])
+@pytest.mark.parametrize("wrap", [lambda x: x, finch.asarray, finch.defer])
 @pytest.mark.parametrize(
     "op, np_op", [(finch.argmin, np.argmin), (finch.argmax, np.argmax)]
 )
@@ -795,7 +786,7 @@ def test_argmin_argmax(wrap, op, np_op, axis, keepdims):
     finch_assert_equal(result, np_op(x, axis=axis, keepdims=keepdims))
 
 
-@pytest.mark.parametrize("wrap", [lambda x: x, TestOverrideTensor, finch.defer])
+@pytest.mark.parametrize("wrap", [lambda x: x, finch.asarray, finch.defer])
 @pytest.mark.parametrize("axis", [0, 1, -1])
 @pytest.mark.parametrize("descending", [False, True])
 def test_sort_argsort(wrap, axis, descending):
@@ -841,7 +832,7 @@ def test_argsort_stable_ties():
     )
 
 
-@pytest.mark.parametrize("wrap", [lambda x: x, TestOverrideTensor, finch.defer])
+@pytest.mark.parametrize("wrap", [lambda x: x, finch.asarray, finch.defer])
 @pytest.mark.parametrize("side", ["left", "right"])
 @pytest.mark.parametrize("use_sorter", [False, True])
 def test_searchsorted(wrap, side, use_sorter):
@@ -965,7 +956,7 @@ def test_matmul_bufferized_ndarray(a, b):
     "a_wrap",
     [
         lambda x: x,
-        TestOverrideTensor,
+        finch.asarray,
         finch.defer,
     ],
 )
@@ -973,7 +964,7 @@ def test_matmul_bufferized_ndarray(a, b):
     "b_wrap",
     [
         lambda x: x,
-        TestOverrideTensor,
+        finch.asarray,
         finch.defer,
     ],
 )
@@ -1042,7 +1033,7 @@ def test_linalg_outer_eager():
     "a_wrap",
     [
         lambda x: x,
-        TestOverrideTensor,
+        finch.asarray,
         finch.defer,
     ],
 )
@@ -1050,7 +1041,7 @@ def test_linalg_outer_eager():
     "b_wrap",
     [
         lambda x: x,
-        TestOverrideTensor,
+        finch.asarray,
         finch.defer,
     ],
 )
@@ -1134,7 +1125,7 @@ def test_matrix_power_bufferized_ndarray(a, n):
     "wrap",
     [
         lambda x: x,
-        TestOverrideTensor,
+        finch.asarray,
         finch.defer,
     ],
 )
@@ -1205,7 +1196,7 @@ def test_matrix_power_invalid_n(a, n):
     "a_wrap",
     [
         lambda x: x,
-        TestOverrideTensor,
+        finch.asarray,
         finch.defer,
     ],
 )
@@ -1263,7 +1254,7 @@ def test_matrix_transpose(a, a_wrap):
     "a_wrap",
     [
         lambda x: x,
-        TestOverrideTensor,
+        finch.asarray,
         finch.defer,
     ],
 )
@@ -1271,7 +1262,7 @@ def test_matrix_transpose(a, a_wrap):
     "b_wrap",
     [
         lambda x: x,
-        TestOverrideTensor,
+        finch.asarray,
         finch.defer,
     ],
 )
@@ -1358,7 +1349,7 @@ def test_tensordot_default_axes():
     "x1_wrap",
     [
         lambda x: x,
-        TestOverrideTensor,
+        finch.asarray,
         finch.defer,
     ],
 )
@@ -1366,7 +1357,7 @@ def test_tensordot_default_axes():
     "x2_wrap",
     [
         lambda x: x,
-        TestOverrideTensor,
+        finch.asarray,
         finch.defer,
     ],
 )
@@ -1426,7 +1417,7 @@ def test_vecdot_preserves_promoted_input_dtype():
     "wrap",
     [
         lambda x: x,
-        TestOverrideTensor,
+        finch.asarray,
         finch.defer,
     ],
 )
@@ -1486,7 +1477,7 @@ def test_linalg_vector_norm_negative_ord_stable_values():
     "wrap",
     [
         lambda x: x,
-        TestOverrideTensor,
+        finch.asarray,
     ],
 )
 def test_linalg_matrix_norm_eager(kw, wrap):
@@ -1863,9 +1854,9 @@ def test_scalar_coerce(x, func):
         expected = func(x)
     except (ValueError, TypeError, OverflowError):
         with pytest.raises((ValueError, TypeError, OverflowError)):
-            print(func(TestOverrideTensor(np.array(x))))
+            print(func(finch.asarray(np.array(x))))
         return
-    result = func(TestOverrideTensor(np.array(x)))
+    result = func(finch.asarray(np.array(x)))
     assert isinstance(result, func), f"Result should be of type {func.__name__}"
     works = result == expected or np.isnan(result) and np.isnan(expected)
     assert works, f"Expected {expected}, got {result}"
@@ -1902,7 +1893,7 @@ def test_scalar_coerce(x, func):
     "array_wrap",
     [
         lambda x: x,
-        TestOverrideTensor,
+        finch.asarray,
         finch.defer,
     ],
 )
@@ -1921,7 +1912,7 @@ def test_concat(arrays, axis, array_wrap):
     "array_wrap",
     [
         lambda x: x,
-        TestOverrideTensor,
+        finch.asarray,
     ],
 )
 def test_concat_axis_none_eager(array_wrap):
@@ -2161,7 +2152,7 @@ def test_lazy_reshape_rejects_invalid_shape():
     "x_wrap",
     [
         lambda x: x,
-        TestOverrideTensor,
+        finch.asarray,
         finch.defer,
     ],
 )
@@ -2222,7 +2213,7 @@ def test_meshgrid(indexing):
     "wrapper",
     [
         lambda x: x,
-        TestOverrideTensor,
+        finch.asarray,
         finch.defer,
     ],
 )
@@ -2270,7 +2261,7 @@ def test_broadcast_arrays(shapes, wrapper, rng, random_wrapper):
     "wrapper",
     [
         lambda x: x,
-        TestOverrideTensor,
+        finch.asarray,
         finch.defer,
     ],
 )
@@ -2363,7 +2354,7 @@ def test_tril(arr1: np.ndarray, arr2: np.ndarray, wrapper, op):
 def test_eager_compute():
     # Test that compute on an eager tensor returns the same tensor
     x = np.array([[1, 2], [3, 4]])
-    eager_tensor = TestOverrideTensor(x)
+    eager_tensor = finch.asarray(x)
     lazy_tensor = finch.add(
         finch.defer(eager_tensor), finch.defer(eager_tensor)
     )  # This should return an eager tensor
