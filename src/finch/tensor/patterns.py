@@ -55,7 +55,7 @@ def _call(op, *args) -> ntn.Call:
     )
 
 
-def _flat_index(idxs, shape):
+def _lower_flat_index(idxs, shape):
     """The expression of the row-major position of `idxs`."""
     flat = 0
     for idx, dim in zip(idxs, shape, strict=True):
@@ -168,16 +168,6 @@ class ImplicitTensorFType(FinchTensorFType, MutableStructFType):
         return self.unfurl_dim(ctx, ctx.resolve(tns), ext)
 
 
-def _lookup_child(tns: ntn.Fiber) -> lplt.Lookup:
-    # A loop may have a narrower index, so it is cast for the arithmetic on it.
-    intp = ffuncs.astype(ftype(np.intp))
-    return lplt.Lookup(
-        lambda ctx, idx: lplt.Run(
-            ntn.Fiber(ntn.Child(tns.lvl), tns.pos, (*tns.idxs, _call(intp, idx)))
-        )
-    )
-
-
 @dataclass(frozen=True, eq=False)
 class IndexTensorFType(ImplicitTensorFType):
     _element_type: FType
@@ -216,11 +206,19 @@ class IndexTensorFType(ImplicitTensorFType):
 
     def unfurl_dim(self, ctx, tns, ext):
         if len(tns.idxs) < self.ndim - 1:
-            return _lookup_child(tns)
+            return lplt.Lookup(
+                lambda ctx, idx: lplt.Run(
+                    replace(
+                        tns,
+                        lvl=ntn.Child(tns.lvl),
+                        idxs=(*tns.idxs, idx),
+                    )
+                )
+            )
         dims = self.dims(ctx(tns))
 
         def position(ctx, idx):
-            flat = _flat_index((*tns.idxs, idx), dims)
+            flat = _lower_flat_index((*tns.idxs, idx), dims)
             return lplt.Run(ntn.Full(_call(ffuncs.astype(self.element_type), flat)))
 
         return lplt.Lookup(position)
@@ -493,12 +491,23 @@ class PatternTensorFType(ImplicitTensorFType):
         obj = ctx(tns)
         dims = self.dims(obj)
         nind = len(tns.idxs)
+        inside: lplt.Looplet
+        if nind == self.ndim - 1:
+            inside = lplt.Run(ntn.Full(ntn.Literal(self._pattern_value)))
+        else:
+            inside = lplt.Lookup(
+                lambda ctx, idx: lplt.Run(
+                    replace(
+                        tns,
+                        lvl=ntn.Child(tns.lvl),
+                        idxs=(*tns.idxs, idx),
+                    )
+                )
+            )
         return self._tensor_type._unfurl_dim(
             ctx,
             ext,
-            lplt.Run(ntn.Full(ntn.Literal(self._pattern_value)))
-            if nind == self.ndim - 1
-            else _lookup_child(tns),
+            inside,
             lplt.Run(ntn.Full(self.fill(obj), dims[nind + 1 :])),
             tns.idxs,
             dims,
