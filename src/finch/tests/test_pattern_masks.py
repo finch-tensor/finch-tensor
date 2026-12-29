@@ -6,8 +6,9 @@ import numpy as np
 import scipy.sparse as sps
 
 import finch
+from finch.algebra import DynamicFill
 from finch.autoschedule import COMPILE_C, COMPILE_NUMBA
-from finch.tensor import EyeTensor
+from finch.tensor import EyeTensor, FillTensor, IndexTensor
 
 COMPILERS = [
     pytest.param(COMPILE_NUMBA, id="numba"),
@@ -20,6 +21,34 @@ def _expected(tensor):
         [tensor[idx].item() for idx in np.ndindex(tensor.shape)],
         dtype=np.asarray(tensor.fill_value).dtype,
     ).reshape(tensor.shape)
+
+
+def _check(tensor, ctx):
+    data = np.arange(np.prod(tensor.shape, dtype=int)).reshape(tensor.shape)
+    result = finch.compute(finch.defer(tensor) + finch.defer(data), ctx=ctx)
+    np.testing.assert_array_equal(result.to_numpy(), _expected(tensor) + data)
+    # On its own, the tensor gives the loops their extents.
+    result = finch.compute(finch.defer(tensor) + np.int64(1), ctx=ctx)
+    np.testing.assert_array_equal(result.to_numpy(), _expected(tensor) + 1)
+
+
+@pytest.mark.parametrize("ctx", COMPILERS)
+@pytest.mark.parametrize(
+    "tensor",
+    [
+        *(FillTensor(shape, np.float64(2.5)) for shape in ((), (3,), (2, 3), (0, 3))),
+        FillTensor((np.int32(2), np.int32(3)), DynamicFill(np.int64(7))),
+        *(IndexTensor(shape) for shape in ((), (4,), (2, 3), (2, 3, 4), (2, 0))),
+        IndexTensor((3, 2), np.float32),
+        EyeTensor((3, 3)).with_fill(DynamicFill(np.float64(5))),
+    ],
+    ids=lambda x: f"{type(x).__name__}-{x.shape}" if hasattr(x, "shape") else None,
+)
+def test_fill_and_index(tensor, ctx):
+    tensor_t = tensor.ftype
+    _check(tensor, ctx)
+    # A kernel writes the shape of its arguments back.
+    assert tensor.ftype == tensor_t
 
 
 @pytest.mark.parametrize("ctx", COMPILERS)

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import builtins
+import functools
 import operator
 from abc import abstractmethod
 from copy import copy
@@ -20,7 +21,6 @@ from finch.algebra import (
     MutableStructFType,
     StaticFill,
     StaticFillFType,
-    TensorFType,
     TupleFType,
     as_fill,
     ffuncs,
@@ -73,6 +73,17 @@ def _add(x, y) -> ntn.NotationExpression:
             return _index(x)
         case _:
             return _call(ffuncs.add, x, y)
+
+
+def _flat_index(idxs, shape):
+    """The expression of the row-major position of `idxs`."""
+    if not idxs:
+        return 0
+    return functools.reduce(
+        lambda flat, dim: _add(_call(ffuncs.mul, flat, dim[1]), dim[0]),
+        zip(idxs[1:], shape[1:], strict=True),
+        idxs[0],
+    )
 
 
 def _interval(inside, outside, start=None, stop=None) -> lplt.Looplet:
@@ -197,7 +208,7 @@ def _lookup_child(tns: ntn.Fiber) -> lplt.Lookup:
 
 
 @dataclass(frozen=True, eq=False)
-class IndexTensorFType(TensorFType):
+class IndexTensorFType(ImplicitTensorFType):
     _element_type: FType
     _shape_type: tuple[FType, ...]
     _fill_type: AbstractFillFType
@@ -227,6 +238,21 @@ class IndexTensorFType(TensorFType):
 
     def with_fill(self, fill_type: AbstractFillFType) -> IndexTensorFType:
         return IndexTensorFType(self._element_type, self._shape_type, fill_type)
+
+    @property
+    def struct_name(self):
+        return "IndexTensor"
+
+    def unfurl_dim(self, ctx, tns, ext):
+        if len(tns.idxs) < self.ndim - 1:
+            return _lookup_child(tns)
+        dims = self.dims(ctx(tns))
+
+        def position(ctx, idx):
+            flat = _index(_flat_index((*tns.idxs, idx), dims))
+            return lplt.Run(ntn.Full(_cast(flat, self.element_type)))
+
+        return lplt.Lookup(position)
 
     @property
     def element_type(self) -> FType:
@@ -273,7 +299,7 @@ class IndexTensorFType(TensorFType):
 
 
 @dataclass(frozen=True, eq=False)
-class FillTensorFType(TensorFType):
+class FillTensorFType(ImplicitTensorFType):
     _fill_type: AbstractFillFType
     _element_type: FType
     _shape_type: tuple
@@ -284,6 +310,14 @@ class FillTensorFType(TensorFType):
 
     def with_fill(self, fill_type: AbstractFillFType) -> FillTensorFType:
         return replace(self, _fill_type=fill_type)
+
+    @property
+    def struct_name(self):
+        return "FillTensor"
+
+    def unfurl_dim(self, ctx, tns, ext):
+        obj = ctx(tns)
+        return lplt.Run(ntn.Full(self.fill(obj), self.dims(obj)[len(tns.idxs) + 1 :]))
 
     @property
     def element_type(self) -> FType:
