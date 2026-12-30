@@ -22,6 +22,7 @@ from finch import (
 )
 from finch.algebra import DynamicFill, DynamicFillError, DynamicFillFType
 from finch.autoschedule import (
+    COMPILE_JULIA,
     CompilerFormLowerer,
     DefaultLogicFactorizer,
     DefaultLoopOrderer,
@@ -66,6 +67,12 @@ ROW_PTR = NumpyBuffer(np.array([0, 2, 3, 5], dtype=np.intp))
 COL_IDX = NumpyBuffer(np.array([0, 2, 1, 0, 2], dtype=np.intp))
 STORED_VALUES = np.array([1, 2, 3, 4, 5], dtype=DTYPE)
 EXPECTED_ROW_SUMS = np.array([3, 3, 9], dtype=DTYPE)
+
+
+@pytest.fixture(autouse=True)
+def julia_scheduler():
+    with with_default_scheduler(COMPILE_JULIA):
+        yield
 
 
 def _requires_julia_backend():
@@ -305,7 +312,6 @@ def test_compile_julia_init_write_rejects_dynamic_fill():
 )
 def test_compile_julia_pattern_masks(mask):
     _requires_julia_backend()
-    from finch.autoschedule import COMPILE_JULIA
     from finch.compile_jl.interop import tensor_to_jl
     from finch.compile_jl.julia import jl
     from finch.compile_jl.types import ftype_to_jl_constructor_str
@@ -318,8 +324,7 @@ def test_compile_julia_pattern_masks(mask):
     expected = data + np.array(
         [mask[idx].item() for idx in np.ndindex(mask.shape)]
     ).reshape(mask.shape)
-    with with_default_scheduler(COMPILE_JULIA):
-        result = ft.compute(ft.defer(mask) + ft.defer(data))
+    result = ft.compute(ft.defer(mask) + ft.defer(data))
 
     assert result.shape == expected.shape
     np.testing.assert_array_equal(result.to_numpy(), expected)
@@ -364,23 +369,19 @@ def test_compile_julia_pattern_interface(op, np_op, arg):
     # These functions select, reduce, and fill through pattern masks, fill
     # tensors, and choose, which all lower specially on the Julia backend.
     _requires_julia_backend()
-    from finch.autoschedule import COMPILE_JULIA
 
-    with with_default_scheduler(COMPILE_JULIA):
-        result = ft.compute(op(ft.defer(arg)))
+    result = ft.compute(op(ft.defer(arg)))
 
     np.testing.assert_array_equal(result.to_numpy(), np_op(arg))
 
 
 def test_compile_julia_numeric_pattern_mask():
     _requires_julia_backend()
-    from finch.autoschedule import COMPILE_JULIA
     from finch.compile_jl.interop import tensor_to_jl
     from finch.compile_jl.julia import jl
 
     mask = EyeTensor((3, 5), k=1, dtype=np.int64)
-    with with_default_scheduler(COMPILE_JULIA):
-        result = ft.compute(ft.bitwise_invert(ft.defer(mask)))
+    result = ft.compute(ft.bitwise_invert(ft.defer(mask)))
 
     actual = jl.Array(tensor_to_jl(result)).to_numpy().T
     expected = np.bitwise_invert(np.eye(3, 5, k=1, dtype=np.int64))
@@ -683,13 +684,8 @@ class RecordingFDFormatter(FDFormatter):
 
 
 def _compute_sparse_axis_sum(level):
-    from finch.autoschedule import COMPILE_JULIA
-
     arg = FiberTensor(DenseLevel(level, ROWS))
-    expr = ft.sum(ft.defer(arg), axis=1)
-
-    with with_default_scheduler(COMPILE_JULIA):
-        return ft.compute(expr)
+    return ft.compute(ft.sum(ft.defer(arg), axis=1))
 
 
 def _compile_julia_fd(formatter):
@@ -729,13 +725,11 @@ def sparse_diagonal_data():
 @pytest.mark.parametrize("dtype", [np.int64, np.float64])
 def test_compile_julia_sparse_diagonal(sparse_diagonal_data, sparse_format, k, dtype):
     _requires_julia_backend()
-    from finch.autoschedule import COMPILE_JULIA
 
     data = sparse_diagonal_data
     arg = _formatted_tensor(data, sparse_format)
     mask = EyeTensor(data.shape, k=k, dtype=dtype)
-    with with_default_scheduler(COMPILE_JULIA):
-        result = ft.compute(ft.defer(arg) * ft.defer(mask))
+    result = ft.compute(ft.defer(arg) * ft.defer(mask))
 
     expected = data * np.eye(*data.shape, k=k, dtype=dtype)
     np.testing.assert_array_equal(_to_csr(result).to_scipy().toarray(), expected)
