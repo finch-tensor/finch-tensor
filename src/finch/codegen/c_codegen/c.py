@@ -111,6 +111,10 @@ def create_shared_lib(filename: str, c_code: str, cc: str, cflags: Iterable[str]
         # Write the C code to a file
         c_file_path.write_text(c_code)
 
+        if cc is not None and Path(cc).stem == "clang-cl" and "_Complex" in c_code:
+            # Inline the arithmetic, since the functions for it aren't linked.
+            cflags = (*cflags, "/clang:-fcomplex-arithmetic=improved")
+
         # Compile the C code into a shared library
         compile_command = [
             str(cc),
@@ -119,7 +123,7 @@ def create_shared_lib(filename: str, c_code: str, cc: str, cflags: Iterable[str]
             str(shared_lib_path),
             str(c_file_path),
         ]
-        if not Path(cc).exists():
+        if cc is None or not Path(cc).exists():
             raise FileNotFoundError(
                 f"Compiler '{cc}' not found. Ensure it is installed and in your PATH."
             )
@@ -297,20 +301,18 @@ def c_function_name(op: FType, ctx: Any, *args: Any) -> str:
             return "!"
         case ffuncs._InvertFType():
             return "~"
-        case ffuncs._EqFType():
+        case ffuncs._EqFType() | ffuncs._EqualFType():
             return "=="
-        case ffuncs._NeFType():
+        case ffuncs._NeFType() | ffuncs._NotEqualFType():
             return "!="
-        case ffuncs._GtFType():
+        case ffuncs._GtFType() | ffuncs._GreaterFType():
             return ">"
-        case ffuncs._LtFType():
+        case ffuncs._LtFType() | ffuncs._LessFType():
             return "<"
-        case ffuncs._GeFType():
+        case ffuncs._GeFType() | ffuncs._GreaterEqualFType():
             return ">="
-        case ffuncs._LeFType():
+        case ffuncs._LeFType() | ffuncs._LessEqualFType():
             return "<="
-        case ffuncs._PowFType():
-            return "pow"
         case COperator():
             return op.c_symbol
         case _:
@@ -347,7 +349,7 @@ def c_same(ctx, x, y):
     match x.result_type, y.result_type:
         case TupleFType() as x_type, TupleFType() as y_type:
             if x_type.struct_fieldnames != y_type.struct_fieldnames:
-                return "false"
+                return "0"
             comparisons = [
                 c_same(
                     ctx,
@@ -356,7 +358,7 @@ def c_same(ctx, x, y):
                 )
                 for field in x_type.struct_fieldnames
             ]
-            return f"({' && '.join(comparisons)})" if comparisons else "true"
+            return f"({' && '.join(comparisons)})" if comparisons else "1"
         case FDType(), FDType():
             a, b = ctx(x), ctx(y)
             return f"(({a} == {b}) || (({a} != {a}) && ({b} != {b})))"
@@ -414,6 +416,14 @@ def c_function_call(op: asm.AssemblyExpression, ctx: Any, *args: Any) -> str:
             return ctx(args[1])
         case ffuncs._SameFType():
             return c_same(ctx, *args)
+        case ffuncs._NotSameFType():
+            return f"(!{c_same(ctx, *args)})"
+        case ffuncs._LastFType():
+            (arg,) = args
+            last = arg.result_type.struct_fieldnames[-1]
+            return f"{c_operand(ctx, arg)}.{last}"
+        case ffuncs._MinByFType() | ffuncs._MaxByFType():
+            return c_extremum_by(ctx, op_type, *args)
         case ffuncs._ChooseFType(fill_type=fill):
             if is_dynamic(fill) and isinstance(op, asm.Literal):
                 raise DynamicFillError("Pass a dynamic choose as a runtime operator")
@@ -431,8 +441,53 @@ def c_function_call(op: asm.AssemblyExpression, ctx: Any, *args: Any) -> str:
         case ffuncs._WhereFType():
             cond, x, y = args
             return f"({ctx(cond)} ? {ctx(x)} : {ctx(y)})"
-        case ffuncs._TrueDivFType() | ffuncs._FloorDivFType() | ffuncs._ModFType():
+        case (
+            ffuncs._TrueDivFType()
+            | ffuncs._DivideFType()
+            | ffuncs._FloorDivFType()
+            | ffuncs._ModFType()
+            | ffuncs._RemainderFType()
+        ):
             return c_division(ctx, op_type, *args)
+        case _ if type(op_type) in C_MATH:
+            return c_math(ctx, op_type, *args)
+        case (
+            ffuncs._AbsFType()
+            | ffuncs._PosFType()
+            | ffuncs._NegFType()
+            | ffuncs._SquareFType()
+            | ffuncs._ReciprocalFType()
+            | ffuncs._SignFType()
+            | ffuncs._SignbitFType()
+            | ffuncs._IsFiniteFType()
+            | ffuncs._IsInfFType()
+            | ffuncs._IsNanFType()
+            | ffuncs._IsComplexObjFType()
+            | ffuncs._RealFType()
+            | ffuncs._ImagFType()
+            | ffuncs._ConjFType()
+            | ffuncs._ConjugateFType()
+            | ffuncs._TruthFType()
+            | ffuncs._LogicalNotFType()
+            | ffuncs._LogicalAndFType()
+            | ffuncs._LogicalOrFType()
+            | ffuncs._LogicalXorFType()
+            | ffuncs._LogAddExpFType()
+            | ffuncs._ClipFType()
+        ):
+            return c_scalar(ctx, op_type, *args)
+        case (
+            ffuncs._ScaledSquareFType()
+            | ffuncs._ScaledPowerFType()
+            | ffuncs._ScaledNegativePowerFType()
+            | ffuncs._AddScaledSquareFType()
+            | ffuncs._AddScaledPowerFType()
+            | ffuncs._AddScaledNegativePowerFType()
+            | ffuncs._RootScaledSquareFType()
+            | ffuncs._RootScaledPowerFType()
+            | ffuncs._RootScaledNegativePowerFType()
+        ):
+            return c_scaled_power(op, ctx, *args)
         case ffuncs._MinFType() | ffuncs._MaxFType():
             # Like np.minimum and np.maximum, a NaN argument wins. Only a NaN
             # on the left needs a check, since comparisons with NaN are false.
@@ -465,19 +520,23 @@ def c_function_call(op: asm.AssemblyExpression, ctx: Any, *args: Any) -> str:
             | ffuncs._LShiftFType()
             | ffuncs._RShiftFType()
             | ffuncs._EqFType()
+            | ffuncs._EqualFType()
             | ffuncs._NeFType()
+            | ffuncs._NotEqualFType()
             | ffuncs._GtFType()
+            | ffuncs._GreaterFType()
             | ffuncs._LtFType()
+            | ffuncs._LessFType()
             | ffuncs._GeFType()
+            | ffuncs._GreaterEqualFType()
             | ffuncs._LeFType()
+            | ffuncs._LessEqualFType()
         ):
             return c_binary_function_call(c_symbol, ctx, *args)
+        case ffuncs._InvertFType() if args[0].result_type == algebra.bool:
+            return c_unary_function_call("!", ctx, *args)
         case ffuncs._NotFType() | ffuncs._InvertFType():
             return c_unary_function_call(c_symbol, ctx, *args)
-        case ffuncs._PowFType():
-            ctx.add_header("#include <math.h>")
-            a, b = args
-            return f"{c_symbol}({ctx(a)}, {ctx(b)})"
         case COperator():
             return op_type.c_function_call(op, ctx, *args)
         case _:
@@ -494,29 +553,242 @@ def c_division(
     result_type = op_type.return_type(a.result_type, b.result_type)
     type_code = ctx.ctype_name(c_type(result_type))
     x, y = (f"(({type_code}){ctx(ctx.cache('div', arg))})" for arg in (a, b))
+    if algebra.isdtype(result_type, "complex floating"):
+        return f"({x} / {y})"
     if algebra.isdtype(result_type, "real floating"):
         ctx.add_header("#include <math.h>")
         match op_type:
-            case ffuncs._TrueDivFType():
+            case ffuncs._TrueDivFType() | ffuncs._DivideFType():
                 return f"({x} / {y})"
             case ffuncs._FloorDivFType():
                 return f"(({type_code})floor({x} / {y}))"
         ctx.add_header(c_float_mod(type_code))
         return f"finch_mod_{type_code}({x}, {y})"
-    match op_type:
-        case ffuncs._TrueDivFType() | ffuncs._FloorDivFType():
-            symbol = "/"
-        case _:
-            symbol = "%"
+    symbol = "/" if op_type == ffuncs.floordiv.ftype else "%"
+    # C traps on division by zero, which is 0 in numpy, and on INT_MIN / -1.
     if not algebra.isdtype(result_type, "signed integer"):
-        return f"({x} {symbol} {y})"
+        return f"({y} == 0 ? 0 : {x} {symbol} {y})"
     # round toward negative infinity, so the remainder has the sign of the divisor
     rem = ctx.freshen("rem")
-    ctx.exec(f"{ctx.feed}{type_code} {rem} = {x} % {y};")
+    ctx.exec(f"{ctx.feed}{type_code} {rem} = {y} == 0 || {y} == -1 ? 0 : {x} % {y};")
     floored = f"({rem} != 0 && (({rem} < 0) != ({y} < 0)))"
     if symbol == "/":
-        return f"({x} / {y} - {floored})"
+        ctx.add_header("#include <stdint.h>")
+        negated = f"({type_code})(0 - (uint64_t){x})"
+        quotient = f"{x} / {y} - {floored}"
+        return f"({y} == 0 ? 0 : {y} == -1 ? {negated} : {quotient})"
     return f"({rem} + ({floored} ? {y} : 0))"
+
+
+# Operators which are functions of math.h, and mostly of complex.h too.
+C_MATH = {
+    ffuncs._SinFType: "sin",
+    ffuncs._CosFType: "cos",
+    ffuncs._TanFType: "tan",
+    ffuncs._SinhFType: "sinh",
+    ffuncs._CoshFType: "cosh",
+    ffuncs._TanhFType: "tanh",
+    ffuncs._AsinFType: "asin",
+    ffuncs._AcosFType: "acos",
+    ffuncs._AtanFType: "atan",
+    ffuncs._AsinhFType: "asinh",
+    ffuncs._AcoshFType: "acosh",
+    ffuncs._AtanhFType: "atanh",
+    ffuncs._ExpFType: "exp",
+    ffuncs._Expm1FType: "expm1",
+    ffuncs._LogFType: "log",
+    ffuncs._Log1pFType: "log1p",
+    ffuncs._Log2FType: "log2",
+    ffuncs._Log10FType: "log10",
+    ffuncs._SqrtFType: "sqrt",
+    ffuncs._RoundFType: "rint",
+    ffuncs._FloorFType: "floor",
+    ffuncs._CeilFType: "ceil",
+    ffuncs._TruncFType: "trunc",
+    ffuncs._PowFType: "pow",
+    ffuncs._HypotFType: "hypot",
+    ffuncs._Atan2FType: "atan2",
+    ffuncs._CopysignFType: "copysign",
+    ffuncs._NextafterFType: "nextafter",
+}
+
+C_INT_POW = """#include <stdint.h>
+static inline uint64_t finch_int_pow(uint64_t x, int64_t n) {
+    uint64_t result = 1;
+    for (; n > 0; n >>= 1, x *= x) {
+        if (n & 1) result *= x;
+    }
+    return result;
+}"""
+
+
+def c_result(ctx: Any, op_type: Any, *args: Any) -> tuple[Any, str]:
+    """The type of the result of an operator, and its name in C."""
+    result_type = op_type.return_type(*(arg.result_type for arg in args))
+    return result_type, ctx.ctype_name(c_type(result_type))
+
+
+def c_math(ctx: Any, op_type: Any, *args: Any) -> str:
+    """Call a function of `C_MATH` at the precision of its result."""
+    result_type, type_code = c_result(ctx, op_type, *args)
+    dtype = np_dtype(result_type)
+    name = C_MATH[type(op_type)]
+    ctx.add_header("#include <math.h>")
+    if dtype.kind in "iub":
+        if name != "pow":
+            return ctx(args[0])  # an integer is already rounded
+        ctx.add_header(C_INT_POW)
+        return f"(({type_code})finch_int_pow({', '.join(map(ctx, args))}))"
+    values = ", ".join(f"({type_code})({ctx(arg)})" for arg in args)
+    f = "f" if dtype in (np.float32, np.complex64) else ""
+    if dtype.kind != "c":
+        return f"{name}{f}({values})"
+    match name:
+        case "expm1":
+            return f"(__builtin_cexp{f}({values}) - 1)"
+        case "log1p":
+            return f"__builtin_clog{f}(1 + {values})"
+        case "log2" | "log10":
+            return f"(({type_code})(__builtin_clog{f}({values}) / log({name[3:]})))"
+        case "pow":
+            y = ctx(ctx.cache("y", args[1]))
+            return f"({y} == 0 ? 1 : __builtin_cpow{f}({values}))"
+        case "rint":
+            z = ctx(ctx.cache("z", args[0]))
+            parts = f"rint(__real__ {z}), rint(__imag__ {z})"
+            return f"(({type_code})__builtin_complex({parts}))"
+    return f"__builtin_c{name}{f}({values})"
+
+
+def c_scalar(ctx: Any, op_type: Any, *args: Any) -> str:
+    """Operators which are a short C expression."""
+    ctx.add_header("#include <math.h>")
+    ctx.add_header("#include <stdint.h>")
+    result_type, type_code = c_result(ctx, op_type, *args)
+    dtype = np_dtype(result_type)
+    kind = np_dtype(args[0].result_type).kind
+    x, *ys = (ctx(ctx.cache("arg", arg)) for arg in args)
+    y = ys[0] if ys else ""
+    re, im = (
+        (f"__real__ {x}", f"__imag__ {x}") if kind == "c" else (f"(double){x}", "0.0")
+    )
+    match op_type:
+        case ffuncs._AbsFType():
+            code = {
+                "c": f"__builtin_cabs({x})",
+                "f": f"fabs({x})",
+                "i": f"({x} < 0 ? -{x} : {x})",
+            }.get(kind, x)
+        case ffuncs._NegFType():
+            code = f"-{x}"
+        case ffuncs._SquareFType():
+            code = f"{x} * {x}"
+        case ffuncs._ReciprocalFType():
+            # numpy casts 1 / 0 to an int, which is the least one from 32 bits up.
+            least = f"INT{8 * dtype.itemsize}_MIN"
+            zero = least if kind == "i" and dtype.itemsize >= 4 else "0"
+            code = f"{x} == 0 ? {zero} : 1 / {x}" if kind in "iub" else f"1 / {x}"
+        case ffuncs._SignFType() if kind == "c":
+            code = f"{x} == 0 ? 0 : {x} / __builtin_cabs({x})"
+        case ffuncs._SignFType():
+            code = f"{x} != {x} ? {x} : ({x} > 0) - ({x} < 0)"
+        case ffuncs._SignbitFType():
+            code = f"signbit({re})"
+        case ffuncs._IsFiniteFType():
+            code = f"isfinite({re}) && isfinite({im})"
+        case ffuncs._IsInfFType():
+            code = f"isinf({re}) || isinf({im})"
+        case ffuncs._IsNanFType():
+            code = f"isnan({re}) || isnan({im})"
+        case ffuncs._IsComplexObjFType():
+            code = "true" if kind == "c" else "false"
+        case ffuncs._RealFType():
+            code = re
+        case ffuncs._ImagFType():
+            code = im
+        case ffuncs._ConjFType() | ffuncs._ConjugateFType() if kind == "c":
+            code = f"~{x}"
+        case ffuncs._TruthFType():
+            code = f"{x} != 0"
+        case ffuncs._LogicalNotFType():
+            code = f"{x} == 0"
+        case ffuncs._LogicalAndFType():
+            code = f"{x} != 0 && {y} != 0"
+        case ffuncs._LogicalOrFType():
+            code = f"{x} != 0 || {y} != 0"
+        case ffuncs._LogicalXorFType():
+            code = f"({x} != 0) != ({y} != 0)"
+        case ffuncs._LogAddExpFType():
+            # Equal arguments may be infinite, and their difference NaN.
+            larger = f"({x} > {y} ? {x} : {y})"
+            code = (
+                f"{x} == {y} ? {x} + log(2) : "
+                f"{larger} + log1p(exp(-fabs((double){x} - {y})))"
+            )
+        case ffuncs._ClipFType():
+            low = f"({x} < {y} ? {y} : {x})"
+            code = f"{low} > {ys[1]} ? {ys[1]} : {low}"
+        case _:
+            code = x
+    return f"(({type_code})({code}))"
+
+
+def c_extremum_by(ctx: Any, op_type: Any, a: Any, b: Any) -> str:
+    """Compare tuples by their first elements, and then by their last ones."""
+    x, y = ctx(ctx.cache("by_a", a)), ctx(ctx.cache("by_b", b))
+    cmp = "<" if op_type == ffuncs.minby.ftype else ">"
+    names = a.result_type.struct_fieldnames
+    key, last = names[0], names[-1]
+    return (
+        f"(({x}.{key} {cmp} {y}.{key} || "
+        f"(!({y}.{key} {cmp} {x}.{key}) && {x}.{last} {cmp}= {y}.{last})) ? {x} : {y})"
+    )
+
+
+def c_scaled_power(op: asm.AssemblyExpression, ctx: Any, *args: Any) -> str:
+    """The steps of a norm, which reduces to tuples `(arg, scale)`."""
+    op_type = op.result_type
+    ctx.add_header("#include <math.h>")
+    match op:
+        case asm.Literal(val):
+            exponent = repr(float(getattr(val, "exponent", 2.0)))
+        case _:
+            exponent = ctx(asm.GetAttr(op, asm.Literal("exponent")))
+    x, *ys = (ctx(ctx.cache("arg", arg)) for arg in args)
+    result_type, type_code = c_result(ctx, op_type, *args)
+    match op_type:
+        case ffuncs._ScaledSquareFType() | ffuncs._ScaledPowerFType():
+            return f"({type_code}){{{x} == 0 ? 0 : 1, {x}}}"
+        case ffuncs._ScaledNegativePowerFType():
+            return f"({type_code}){{{x} == 0 ? INFINITY : 1, {x}}}"
+        case ffuncs._RootScaledSquareFType() | ffuncs._RootScaledPowerFType():
+            root = f"pow({x}.element_0, 1.0 / {exponent}) * {x}.element_1"
+            return f"(({type_code})({root}))"
+        case ffuncs._RootScaledNegativePowerFType():
+            arg, scale = f"{x}.element_0", f"{x}.element_1"
+            root = f"pow({arg}, 1.0 / {exponent}) * {scale}"
+            trivial = f"{scale} == 0 || ({arg} == 0 && isinf({scale}))"
+            return f"(({type_code})({trivial} ? {scale} : {root}))"
+    y = ys[0]
+    scale_code = ctx.ctype_name(c_type(result_type.struct_fieldtypes[1]))
+    ratio, sign, cmp, zero = "b / a", "", ">", ""
+    match op_type:
+        case ffuncs._AddScaledNegativePowerFType():
+            ratio, sign, cmp = "a / b", "-", "<"
+            zero = f"if (a == 0) return ({type_code}){{INFINITY, 0}};\n    "
+    name = ctx.freshen("add_scaled")
+    # NaN wins over any scale, and equal scales may be zero or infinite.
+    ctx.add_header(
+        f"""static inline {type_code} {name}({type_code} x, {type_code} y, double p) {{
+    if (isnan(x.element_0) || isnan(x.element_1)) return x;
+    if (isnan(y.element_0) || isnan(y.element_1)) return y;
+    if (y.element_1 {cmp} x.element_1) {{ {type_code} t = x; x = y; y = t; }}
+    {scale_code} a = x.element_1, b = y.element_1;
+    {zero}x.element_0 += a == b ? y.element_0 : y.element_0 * pow({ratio}, {sign}p);
+    return x;
+}}"""
+    )
+    return f"{name}({x}, {y}, {exponent})"
 
 
 def c_float_mod(type_code: str) -> str:
@@ -555,10 +827,14 @@ def c_literal(ctx: Any, val: Any) -> str:
     if c_type(fmt) is None:
         return "((void)0)"
     match fmt:
-        case algebra.int_ | algebra.float_:
+        case algebra.int_:
             return str(val)
+        case algebra.float_:
+            return c_float(ctx, val)
+        case algebra.complex_:
+            return numpy_c_literal(fmt, np.complex128(val), ctx)
         case algebra.bool_:
-            return "true" if val else "false"
+            return numpy_c_literal(fmt, np.bool_(val), ctx)
         case algebra.str_:
             return f'"{val}"'
         case algebra.ftypes.FDTypeNumpy():
@@ -573,10 +849,22 @@ def c_literal(ctx: Any, val: Any) -> str:
             raise NotImplementedError(f"No C literal mapping for {fmt}")
 
 
+def c_float(ctx: Any, x: Any) -> str:
+    if not np.isfinite(x):
+        ctx.add_header("#include <math.h>")
+    return str(float(x)).replace("nan", "NAN").replace("inf", "INFINITY")
+
+
 def numpy_c_literal(fmt: FType, x, ctx):
+    type_code = ctx.ctype_name(c_type(fmt))
     match x:
         case np.bool_():
             value = "true" if x else "false"
+        case np.complexfloating():
+            re, im = c_float(ctx, x.real), c_float(ctx, x.imag)
+            value = f"__builtin_complex((double){re}, (double){im})"
+        case np.floating():
+            value = c_float(ctx, x)
         # A long has 32 bits in MSVC, which reads a longer literal as unsigned.
         case np.unsignedinteger():
             value = f"{x}ULL"
@@ -584,7 +872,19 @@ def numpy_c_literal(fmt: FType, x, ctx):
             value = f"{x}LL"
         case _:
             value = str(x.item())
-    return f"({ctx.ctype_name(c_type(fmt))}){value}"
+    return f"({type_code}){value}"
+
+
+class CComplex64(ctypes.Structure):
+    """The layout of a `float _Complex`."""
+
+    _fields_ = (("real", ctypes.c_float), ("imag", ctypes.c_float))
+
+
+class CComplex128(ctypes.Structure):
+    """The layout of a `double _Complex`."""
+
+    _fields_ = (("real", ctypes.c_double), ("imag", ctypes.c_double))
 
 
 def c_type(t: FType) -> Any:
@@ -615,6 +915,10 @@ def c_type(t: FType) -> Any:
             return ctypes.c_wchar_p
         case algebra.none_:
             return None
+        case algebra.complex64:
+            return CComplex64
+        case algebra.complex_ | algebra.complex128:
+            return CComplex128
         case algebra.ftypes.FDTypeNumpy():
             return np.ctypeslib.as_ctypes_type(t.dtype)
         case TupleFType():
@@ -680,6 +984,8 @@ ctype_to_c_name: dict[Any, tuple[str, list[str]]] = {
     ctypes.c_uint64: ("uint64_t", ["stdint.h"]),
     ctypes.c_float: ("float", []),
     ctypes.c_double: ("double", []),
+    CComplex64: ("float _Complex", []),
+    CComplex128: ("double _Complex", []),
     ctypes.c_char_p: ("char*", []),
     ctypes.c_wchar_p: ("wchar_t*", ["wchar.h"]),
     ctypes.c_void_p: ("void*", []),
@@ -1294,6 +1600,8 @@ def serialize_to_c(fmt: FType, obj: Any) -> Any:
             return ctypes.cast(obj.c_function, c_type(fmt))
         case CArgumentFType():
             return fmt.serialize_to_c(obj)
+        case algebra.complex_ | algebra.complex64 | algebra.complex128:
+            return c_type(fmt)(obj.real, obj.imag)
         case algebra.ftypes.FDTypeNumpy():
             return np.ctypeslib.as_ctypes(np.array(obj, dtype=fmt.dtype))
         case algebra.int_ | algebra.float_ | algebra.bool_:
@@ -1380,6 +1688,8 @@ def construct_from_c(fmt: FType, c_obj: Any) -> Any:
             return CKernel(c_obj, fmt)
         case CArgumentFType():
             return fmt.construct_from_c(c_obj)
+        case algebra.complex_ | algebra.complex64 | algebra.complex128:
+            return fmt(complex(c_obj.real, c_obj.imag))
         case algebra.ftypes.FDTypeNumpy():
             return fmt(c_obj.value if hasattr(c_obj, "value") else c_obj)
         case algebra.int_:

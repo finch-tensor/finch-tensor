@@ -29,6 +29,12 @@ from finch.compile_jl.runtime import (
 from finch.compile_jl.types import _level_constructor_str, to_jl_buffer
 
 
+@pytest.fixture(autouse=True)
+def julia_scheduler():
+    with with_default_scheduler(COMPILE_JULIA):
+        yield
+
+
 def _requires_julia_backend():
     if not julia_available():
         import pytest
@@ -413,8 +419,7 @@ def test_julia_built_level_passes_its_buffers_to_kernels(format_):
     prototype = jl.seval(_level_constructor_str(level.ftype))
     assert jl.typeof(level_to_jl(level)) == jl.typeof(prototype)
 
-    with with_default_scheduler(COMPILE_JULIA):
-        result = tensor @ ft.asarray(np.array([1, 2, 3]))
+    result = tensor @ ft.asarray(np.array([1, 2, 3]))
     np.testing.assert_array_equal(ft.to_numpy(result), [7, 18])
 
     # A tensor of the format starts out empty.
@@ -457,16 +462,15 @@ def test_julia_cached_kernel_updates_output_shape():
     def outputs(source):
         return source + source, ft.sum(source, axis=0)
 
-    with with_default_scheduler(COMPILE_JULIA):
-        for shape in ((2, 3), (0, 3), (2, 0), (4, 1), (2, 3)):
-            data = np.arange(np.prod(shape), dtype=np.int64).reshape(shape)
-            result, reduced = outputs(ft.asarray(data))
-            assert result.shape == shape
-            np.testing.assert_array_equal(result.to_numpy(), data * 2)
-            assert reduced.shape == shape[1:]
-            np.testing.assert_array_equal(reduced.to_numpy(), data.sum(axis=0))
-            del result, reduced
-            gc.collect()
+    for shape in ((2, 3), (0, 3), (2, 0), (4, 1), (2, 3)):
+        data = np.arange(np.prod(shape), dtype=np.int64).reshape(shape)
+        result, reduced = outputs(ft.asarray(data))
+        assert result.shape == shape
+        np.testing.assert_array_equal(result.to_numpy(), data * 2)
+        assert reduced.shape == shape[1:]
+        np.testing.assert_array_equal(reduced.to_numpy(), data.sum(axis=0))
+        del result, reduced
+        gc.collect()
 
 
 def test_default_runtime_uses_a_free_buffer():
@@ -517,16 +521,14 @@ def test_default_runtime_reuses_a_sparse_free_buffer():
         return ft.add(source, target)
 
     copy_sparse = ft.jit(copy_sparse)
-    with with_default_scheduler(COMPILE_JULIA):
-        first = copy_sparse(source, target)
+    first = copy_sparse(source, target)
     assert isinstance(first, JuliaOwnedTensor)
     assert first._lease is not None
     lease = first._lease
     del first
     gc.collect()
 
-    with with_default_scheduler(COMPILE_JULIA):
-        result = copy_sparse(source, target)
+    result = copy_sparse(source, target)
 
     assert result.raw_julia_obj is lease.raw
 

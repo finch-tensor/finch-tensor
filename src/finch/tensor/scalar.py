@@ -95,9 +95,7 @@ class ScalarFType(TensorFType, ImmutableStructFType):
         if is_dynamic(self._fill_type):
             # A scalar's fill defaults to its value.
             return Scalar(val, device=self._device)
-        return Scalar(
-            val, fill_value=resolve_fill(self._fill_type), device=self._device
-        )
+        return ConstantScalar(val, device=self._device)
 
     def with_fill(self, fill_type: AbstractFillFType) -> ScalarFType:
         return ScalarFType(self._element_type, fill_type, self._device)

@@ -70,4 +70,4 @@ array([2.1, 3.3, 4.4, 6.5])
 
 ## Schedulers and backends
 
-A scheduler decides the loop order and the format of each intermediate result, and users can swap schedulers, for example to use the [Galley](https://github.com/finch-tensor/galley-jl-python) optimizer. Users also choose the backend that runs the generated code: an interpreter for debugging, or a compiled target such as [`numba`](https://numba.pydata.org/), [`mlir`](https://mlir.llvm.org/), C, or [`julia`](https://julialang.org/).
+A scheduler decides the loop order and the format of each intermediate result, and users can swap schedulers, for example to use the [Galley](https://github.com/finch-tensor/galley-jl-python) optimizer. Users also choose the backend that runs the generated code: an interpreter for debugging, or a compiled target such as [`numba`](https://numba.pydata.org/), [`mlir`](https://mlir.llvm.org/), C, or [`julia`](https://julialang.org/). The C backend is used by default.

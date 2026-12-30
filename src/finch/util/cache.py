@@ -45,7 +45,17 @@ def file_cache(*, ext: str, domain: str) -> Callable:
             id = uuid.uuid5(finch_uuid, str((f.__name__, f.__module__, args)))
             filename = cache_dir / f"{f.__name__}_{id}.{ext}"
             if not config.get("cache_enable") or not filename.exists():
-                f(str(filename), *args)
+                # Other processes may load the file as soon as it exists, so it is
+                # moved into place once it is complete.
+                with tempfile.TemporaryDirectory(dir=cache_dir) as staging_dir:
+                    staged = Path(staging_dir) / filename.name
+                    f(str(staged), *args)
+                    try:
+                        staged.replace(filename)
+                    except PermissionError:
+                        # Windows can't replace a file which a process has loaded.
+                        if not filename.exists():
+                            raise
             return filename
 
         return inner

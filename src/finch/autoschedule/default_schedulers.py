@@ -361,7 +361,7 @@ def get_default_scheduler() -> LogicEvaluator:
     try:
         return _DEFAULT_SCHEDULER.value
     except AttributeError:
-        return INTERPRET_NOTATION
+        return COMPILE_C
 
 
 @contextmanager
