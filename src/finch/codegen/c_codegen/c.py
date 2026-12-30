@@ -349,7 +349,7 @@ def c_same(ctx, x, y):
     match x.result_type, y.result_type:
         case TupleFType() as x_type, TupleFType() as y_type:
             if x_type.struct_fieldnames != y_type.struct_fieldnames:
-                return "false"
+                return "0"
             comparisons = [
                 c_same(
                     ctx,
@@ -358,7 +358,7 @@ def c_same(ctx, x, y):
                 )
                 for field in x_type.struct_fieldnames
             ]
-            return f"({' && '.join(comparisons)})" if comparisons else "true"
+            return f"({' && '.join(comparisons)})" if comparisons else "1"
         case FDType(), FDType():
             a, b = ctx(x), ctx(y)
             return f"(({a} == {b}) || (({a} != {a}) && ({b} != {b})))"
@@ -834,7 +834,7 @@ def c_literal(ctx: Any, val: Any) -> str:
         case algebra.complex_:
             return numpy_c_literal(fmt, np.complex128(val), ctx)
         case algebra.bool_:
-            return "true" if val else "false"
+            return numpy_c_literal(fmt, np.bool_(val), ctx)
         case algebra.str_:
             return f'"{val}"'
         case algebra.ftypes.FDTypeNumpy():
